@@ -243,6 +243,8 @@ V.ajustes=()=>{const c=cfg();return `<h2 style="margin-top:0">Reparto de la gana
   <button class="ghost" id="addF">+ Agregar</button>
   <label for="sC">Colchón al mes</label><input id="sC" inputmode="numeric" value="${c.colchon||0}">
   <div class="row" style="margin-top:14px"><button class="b" id="save">Guardar</button></div>
+  <h2>Copia de seguridad</h2><p class="mut" style="margin:0 0 8px">Guarda el archivo en Drive o WhatsApp.</p>
+  <div class="row"><button class="b" id="bak">Descargar copia</button><button class="ghost" id="resBtn">Cargar copia</button><input type="file" id="res" accept=".json,application/json" hidden></div>
   <h2>Datos</h2><button class="ghost out" id="wipe">Borrar todos los movimientos</button>`};
 const fRow=f=>`<div class="ed"><input aria-label="Gasto" placeholder="Gasto" value="${esc(f.n||'')}"><input aria-label="Valor" inputmode="numeric" placeholder="Valor" value="${f.v||''}"><button class="ghost" data-delf aria-label="Quitar">✕</button></div>`;
 
@@ -315,6 +317,7 @@ $('#dAbono').onclose=()=>{if($('#dAbono').returnValue!=='ok')return;const m=num(
 const confirmar=(msg,fn)=>{$('#cMsg').textContent=msg;const d=$('#dConfirm');d.onclose=()=>{if(d.returnValue==='ok')fn()};d.showModal()};
 
 /* ---------- eventos ---------- */
+document.addEventListener('change',async e=>{if(e.target.id!=='res'||!e.target.files[0])return;try{const d=JSON.parse(await e.target.files[0].text());const D=d.datos||d;let n=0;for(const k of Object.keys(S))for(const o of Object.values(D[k]||{}))if(o&&o.id){await put(k,o);n++}toast(n?'Copia cargada':'Archivo vacío')}catch(err){toast('Archivo no válido')}e.target.value=''});
 $('#nav').onclick=e=>{const v=e.target.dataset?.v;if(v){view=v;history.replaceState(null,'','#'+v);$('#main').innerHTML='';render()}};
 addEventListener('hashchange',()=>{view=location.hash.slice(1)||'inicio';render()});
 $('#bVenta').onclick=openVenta;$('#bGasto').onclick=openGasto;
@@ -332,6 +335,8 @@ $('#main').addEventListener('click',async e=>{const t=e.target.closest('button')
   if(t.id==='save'){const fijos=[...document.querySelectorAll('#fij .ed')].map(r=>{const i=r.querySelectorAll('input');return{n:i[0].value.trim(),v:num(i[1].value)}}).filter(f=>f.n);
     const pc=Math.min(90,Math.max(0,Math.round(num($('#sP').value)))),pl=Math.min(100-pc,Math.max(0,Math.round(num($('#sL').value))));
     t.blur();await put('cfg',{...(S.cfg.main||{}),id:'main',fijos,pct:pc,pctL:pl,colchon:num($('#sC').value),v5:true,v6:true,v7:true,v8:true,v10:true});toast('Guardado')}
+  if(t.id==='bak'){const blob=new Blob([JSON.stringify({app:'7eloop-ledger',v:1,fecha:new Date().toISOString(),datos:S})],{type:'application/json'});const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download='7eloop-copia-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('Copia descargada')}
+  if(t.id==='resBtn')$('#res').click();
   if(t.id==='wipe')confirmar('Se borran todos los movimientos.',async()=>{for(const id of Object.keys(S.movs))await del('movs',id)});
 });
 render();connect();
