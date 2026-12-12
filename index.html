@@ -345,8 +345,7 @@ function gastosHTML(R,k){
 V.inicio=R=>{
   const c=cfg(),sob=c.sobres.filter(x=>x.tipo!=='libre'),lib=c.sobres.find(x=>x.tipo==='libre'),k=R.act,mes=R.mes[k]||{ventas:0,n:0,gan:0,sob:0,libre:0,reinv:0},ini=inicioTs();
   const nada=!arr('movs').length,ap=Object.entries(R.apDet);
-  return `${nada?`<div class="callout"><b>Empieza aquí.</b> Registra con cuánta plata arrancas para comprar mercancía. Si ya tienes mercancía de antes, agrégala con Compra → "Ya la tenía".<div class="row" style="margin-top:10px"><button class="b" id="aporte">Registrar capital inicial</button><button class="ghost" id="demo">Cargar el ejercicio (3 ventas)</button></div></div>`:''}
-  ${R.fase&&ini?`<div class="callout phase"><b>El plan empieza el ${esc(fmtDay(ini))}.</b> Hasta entonces toda la ganancia se reinvierte.</div>`:''}
+  return `  ${R.fase&&ini?`<div class="callout phase"><b>El plan empieza el ${esc(fmtDay(ini))}.</b> Hasta entonces toda la ganancia se reinvierte.</div>`:''}
   ${!R.fase&&ap.length?`<div class="callout"><b>Aparta ${money(R.porApartar)} antes de tu próxima compra</b><ul class="gl" style="margin:6px 0">${ap.map(([id,v])=>`<li><span>${esc(sobBy(id)?.n||id)}</span><b>${money(v)}</b></li>`).join('')}</ul><span class="mut">Pásalo a tus bolsillos de Nequi u otra cuenta, y compra mercancía con lo demás.</span><div class="row" style="margin-top:8px"><button class="b" id="apartar">Ya lo aparté</button></div></div>`:''}
   ${R.atras?`<div class="callout" style="border-color:var(--red)"><b>Vas atrasado con los gastos del mes.</b> Va el ${Math.round(R.ob.f*100)}% del mes y llevas el ${Math.round(R.ob.fill/R.ob.meta*100)}% de fijos y variables.${R.pctRec&&R.pctRec>R.pct?` Con lo que vienes ganando, sube el porcentaje de gastos a <b>${R.pctRec}%</b> en Ajustes.`:''}</div>`:''}
   <div class="kpis">
@@ -437,9 +436,6 @@ V.ajustes=()=>{const c=cfg();return `<h2 style="margin-top:0">Tu plan</h2>
   <div class="row" style="margin-top:8px"><button class="ghost" id="addSob">+ Agregar sobre</button></div>
   <label for="cV">Tipos de gastos extra (separados por coma)</label><input id="cV" value="${esc(c.vcats.join(', '))}">
   <div class="row" style="margin-top:12px"><button class="b" id="saveSob">Guardar</button></div>
-  <h2>Plata del negocio</h2>
-  <p class="note" style="margin-top:0">Registra el capital con el que arrancas, o si metes o sacas plata del negocio.</p>
-  <button class="b" id="aporte">Meter o sacar plata</button>
   <h2>Tu negocio</h2>
   <label for="cName">Nombre</label><input id="cName" value="${esc(c.name)}">
   <label for="cCur">Moneda</label><select id="cCur">${['COP','MXN','USD','PEN','CLP','ARS','EUR'].map(x=>`<option ${x===c.cur?'selected':''}>${x}</option>`).join('')}</select>
