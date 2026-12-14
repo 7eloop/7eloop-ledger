@@ -43,6 +43,7 @@ h2{font-size:20px;margin:28px 0 10px}
 .sob .top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .track{height:10px;border-radius:99px;background:var(--line);margin:8px 0 2px;overflow:hidden}
 .track i{display:block;height:100%;background:var(--brand);border-radius:99px}
+.tg{margin-top:14px;border:2px solid var(--brand)}.track.big2{height:16px;margin:12px 0 8px}
 .track i.full{background:var(--green)}
 .gl{list-style:none;margin:0;padding:0}
 .gl li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}
@@ -277,7 +278,12 @@ V.inicio=R=>{const c=cfg(),M=R.mes,FG=R.fijoG,cats=Object.entries(R.cats).sort((
   ${c.sobres.filter(x=>x.tipo!=='libre').map(x=>{const v=R.sobMes[x.id]||0,p=x.meta?Math.min(100,v/x.meta*100):0;return `<div class="sob"><div class="top"><b>${esc(x.n)}</b><span class="amt">${money(v)} <span class="mut">/ ${money(x.meta)}</span></span></div><div class="track"><i class="${p>=100?'full':''}" style="width:${p}%"></i></div><span class="mut">Guardado: ${money(R.saldo[x.id])}</span></div>`}).join('')}
   <h2>Gastos del mes</h2>
   <ul class="gl">${c.fijos.map(f=>{const g=FG[f.n]||0,ok=f.v&&g>=f.v*0.95;return `<li><span>${esc(f.n)}</span><span><b>${money(g)}</b><span class="chip ${ok?'ok':'no'}">${ok?'Pagado':'Falta '+money(Math.max(0,f.v-g))}</span></span></li>`}).join('')}
-  ${cats.map(([n,v])=>`<li><span>${esc(n)}</span><b>${money(v)}</b></li>`).join('')}</ul>`};
+  ${cats.map(([n,v])=>`<li><span>${esc(n)}</span><b>${money(v)}</b></li>`).join('')}</ul>
+  ${(()=>{const sf=c.sobres.find(x=>x.id==='fijos')||c.sobres.find(x=>x.tipo!=='libre')||{},tot=c.fijos.reduce((t,f)=>t+(f.v||0),0),lle=Math.min(tot,R.sobMes[sf.id]||0),fal=Math.max(0,tot-lle),pg=c.fijos.reduce((t,f)=>t+(FG[f.n]||0),0),pr=tot?Math.min(100,lle/tot*100):0;
+    return `<div class="sob tg"><div class="top"><b>Total gastos fijos</b><span class="amt">${money(tot)}</span></div>
+    <div class="track big2"><i class="${pr>=100?'full':''}" style="width:${pr}%"></i></div>
+    <div class="top"><span>Llevas <b class="bl">${money(lle)}</b> <span class="mut">(${Math.round(pr)} %)</span></span><span>${fal?`Falta <b class="out">${money(fal)}</b>`:'<b class="in">¡Completo! ✅</b>'}</span></div>
+    <span class="mut">Ya pagaste ${money(pg)}${M.gastos-pg>0?` · Otros gastos ${money(M.gastos-pg)}`:''} · Total gastado ${money(M.gastos)}</span></div>`})()}`};
 const vendidos=()=>{const o={};for(const m of arr('movs'))if(m.t==='venta')for(const i of m.items||[])if(i.pid)o[i.pid]=m;return o};
 const dias=t=>Math.max(0,Math.floor((Date.now()-t)/864e5));
 let iq='',im='disp';
