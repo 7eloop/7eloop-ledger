@@ -70,6 +70,7 @@ dialog h3{margin:0 0 4px;font-size:22px}
 .calc div.fl{display:block;margin:2px 0 0}.fl .bar{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:8px 0 12px;gap:2px}
 .fl .bar i{display:block;height:100%}
 .calc .fl .it{display:grid;grid-template-columns:12px 1fr auto;gap:10px;align-items:start;padding:7px 0;border-top:1px solid var(--line)}
+.fl .pc{font-style:normal;font-weight:700;font-size:13px;background:light-dark(#f0eef6,#2a2836);border-radius:6px;padding:1px 6px;margin-left:4px;white-space:nowrap}
 .fl .it .d{width:12px;height:12px;border-radius:4px;margin-top:5px}
 .fl .it b{font-size:17px;white-space:nowrap}.fl .it small{display:block;color:var(--mut);font-size:13px;line-height:1.35}
 .calc .fl .tot{display:flex;justify-content:space-between;font-weight:700;font-size:18px;border-top:2px solid var(--ink,#111);padding-top:8px;margin-top:2px}
@@ -331,10 +332,11 @@ function flujo(p,c,x,g,sob,libre,rest){
       ['#1e9e5a','Para ti',libre,'Tu plata libre']];
   if(x)rows.push(['#c9c9d1','Costo extra',x,'Fotocopia, bolsa…']);
   const v=rows.filter(r=>r[2]>0);
+  const pc=v=>{const n=v/p*100;return (n<10?n.toFixed(1):Math.round(n)).toString().replace('.',',')+' %'};
   return `<div class="fl"><div class="t" style="border:0;margin:0;padding:0"><span>Ganancia</span><span class="in">${money(g)}</span></div>
   <p class="mut" style="margin:10px 0 0">Tus ${money(p)} se reparten así:</p>
   <div class="bar">${v.map(r=>`<i style="background:${r[0]};width:${r[2]/p*100}%"></i>`).join('')}</div>
-  ${v.map(r=>`<div class="it"><span class="d" style="background:${r[0]}"></span><span>${r[1]}<small>${r[3]}</small></span><b>${money(r[2])}</b></div>`).join('')}
+  ${v.map(r=>`<div class="it"><span class="d" style="background:${r[0]}"></span><span>${r[1]} <em class="pc" style="color:${r[0]==='#c9c9d1'?'#8a8a94':r[0]}">${pc(r[2])}</em><small>${r[3]}</small></span><b>${money(r[2])}</b></div>`).join('')}
   <div class="tot"><span>Total</span><span>${money(p)}</span></div></div>`}
 const caja2=(c,r)=>`<div class="t" style="margin-top:6px"><span>Vuelve a tu caja</span><span>${money(c+r)}</span></div><div><span>Plata de la prenda</span><b>${money(c)}</b></div><div><span>Reinversión</span><b class="bl">${money(r)}</b></div>`;
 /* desglose de una venta */
