@@ -315,10 +315,12 @@ function render(){R0=calc();
   if(view==='inventario'&&document.activeElement?.id==='iQ'){$('#iL').innerHTML=invList();return}
   $('#main').innerHTML=(V[view]||V.inicio)(R0)}
 
+/* lo que vuelve a la caja para comprar: costo de la prenda + reinversión */
+const caja2=(c,r)=>`<div class="t" style="margin-top:6px"><span>Vuelve a tu caja</span><span>${money(c+r)}</span></div><div><span>Plata de la prenda</span><b>${money(c)}</b></div><div><span>Reinversión</span><b class="bl">${money(r)}</b></div>`;
 /* desglose de una venta */
 function desglose(p,c,x){const g=p-c-x,r=reparte(g,R0.sobMes),cf=cfg();
   return `<div class="t"><span>Ganancia</span><span class="${g<0?'out':'in'}">${money(g)}</span></div>
-  ${g>0?`${cf.sobres.filter(s=>s.tipo!=='libre'&&r.a[s.id]).map(s=>`<div><span>${esc(s.n)}</span><b>${money(r.a[s.id])}</b></div>`).join('')}<div><span>Para ti</span><b>${money(r.libre)}</b></div><div><span>Reinversión</span><b class="bl">${money(r.rest)}</b></div>`:''}`}
+  ${g>0?`${cf.sobres.filter(s=>s.tipo!=='libre'&&r.a[s.id]).map(s=>`<div><span>${esc(s.n)}</span><b>${money(r.a[s.id])}</b></div>`).join('')}<div><span>Para ti</span><b>${money(r.libre)}</b></div>${caja2(c,r.rest)}`:''}`}
 
 /* ---------- venta ---------- */
 function vCalc(){$('#vCalc').innerHTML=desglose(num($('#vP').value),num($('#vC').value),num($('#vX').value));$('#vNew').style.display=$('#vCl').value==='__new'?'flex':'none'}
@@ -372,7 +374,7 @@ function openMov(id){const m=S.movs[id];if(!m)return;movId=id;const ed=$('#mvEd'
   $('#mvS').textContent=fmtDate(m.f)+(m.metodo?' · '+m.metodo:'')+(m.cli?' · '+(S.clis[m.cli]?.n||''):'');
   ed.innerHTML='';$('#mvOk').style.display='none';const ph=fotoMov(m);if(ph)ed.innerHTML=`<img class="big" src="${esc(ph)}" alt="">`;
   if(m.t==='venta'){const it=m.items||[],c=costoV(m);
-    $('#mvCalc').innerHTML=`<div><span>Vendido en</span><b>${money(m.monto)}</b></div><div><span>Costó</span><span>${money(c)}</span></div>${m.extra?`<div><span>${esc(m.extraCat||'Extra')}</span><span>${money(m.extra)}</span></div>`:''}`+(()=>{const g=ganV(m),a=R0.alloc[id];return `<div class="t"><span>Ganancia</span><span class="${g<0?'out':'in'}">${money(g)}</span></div>${a&&g>0?`${Object.entries(a.sob).filter(([k])=>k!=='libre').map(([k,v])=>`<div><span>${esc(sobBy(k)?.n||k)}</span><b>${money(v)}</b></div>`).join('')}<div><span>Para ti</span><b>${money(a.libre)}</b></div><div><span>Reinversión</span><b class="bl">${money(a.reinv)}</b></div>`:''}`})();
+    $('#mvCalc').innerHTML=`<div><span>Vendido en</span><b>${money(m.monto)}</b></div><div><span>Costó</span><span>${money(c)}</span></div>${m.extra?`<div><span>${esc(m.extraCat||'Extra')}</span><span>${money(m.extra)}</span></div>`:''}`+(()=>{const g=ganV(m),a=R0.alloc[id];return `<div class="t"><span>Ganancia</span><span class="${g<0?'out':'in'}">${money(g)}</span></div>${a&&g>0?`${Object.entries(a.sob).filter(([k])=>k!=='libre').map(([k,v])=>`<div><span>${esc(sobBy(k)?.n||k)}</span><b>${money(v)}</b></div>`).join('')}<div><span>Para ti</span><b>${money(a.libre)}</b></div>${caja2(c,a.reinv)}`:''}`})();
     if(it.length===1){$('#mvOk').style.display='';
       ed.innerHTML+=`<label for="eN">¿Qué vendiste?</label><input id="eN" value="${esc(it[0].n)}">
       <div class="row"><div><label for="eC">Costó</label><input id="eC" inputmode="numeric" value="${it[0].c||0}"></div><div><label for="eP">Vendido en</label><input id="eP" inputmode="numeric" value="${it[0].p}"></div><div><label for="eX">Extra</label><input id="eX" inputmode="numeric" value="${m.extra||0}"></div></div>
