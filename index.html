@@ -346,7 +346,8 @@ function flujo(p,c,x,g,sob,libre,rest,ins=0){
   if(g<=0)return `<div class="t"><span>Ganancia</span><span class="out">${money(g)}</span></div><p class="mut" style="margin:6px 0 0">Esta venta no deja ganancia.</p>`;
   const ap=Object.values(sob).reduce((a,b)=>a+b,0),cj=c+rest,
     rows=[['#7039C8','Vuelve a tu caja',cj,`${money(c)} de la prenda + ${money(rest)} de ganancia para reinvertir`],
-      ['#1f1f24','Gastos fijos y colchón',ap,'Apártalo para tus cuentas del mes'],
+      ['#1f1f24','Gastos fijos',sob.fijos||0,'Para alimentación, Claude, gym y plan'],
+      ['#3d8bfd','Colchón',ap-(sob.fijos||0),'Tu ahorro por si algo pasa'],
       ['#1e9e5a','Para ti',libre,'Tu plata libre']];
   if(ins)rows.push(['#F2B705','Copias y bolsa',ins,'Copia, bolsa, cinta']);
   if(x)rows.push(['#c9c9d1','Costo extra',x,'Otro gasto de esta venta']);
@@ -361,7 +362,7 @@ function flujoA(p,d,g,sob,libre,rest){
   if(!p)return '<span class="mut">Escribe en cuánto se vendió</span>';
   if(g<=0)return `<div class="t"><span>Tu ganancia</span><span class="out">${money(g)}</span></div>`;
   const ap=Object.values(sob).reduce((a,b)=>a+b,0),pc=v=>{const n=v/p*100;return (n<10?n.toFixed(1):Math.round(n)).toString().replace('.',',')+' %'},
-    rows=[['#c9c9d1','Para el dueño',d,'Lo que le devuelves'],['#1e9e5a','Para ti',libre,'Tu ganancia neta'],['#7039C8','Reinversión',rest,'Para comprar más mercancía'],['#1f1f24','Gastos fijos y colchón',ap,'Apártalo para tus cuentas del mes']].filter(r=>r[2]>0);
+    rows=[['#c9c9d1','Para el dueño',d,'Lo que le devuelves'],['#1e9e5a','Para ti',libre,'Tu ganancia neta'],['#7039C8','Reinversión',rest,'Para comprar más mercancía'],['#1f1f24','Gastos fijos',sob.fijos||0,'Para alimentación, Claude, gym y plan'],['#3d8bfd','Colchón',ap-(sob.fijos||0),'Tu ahorro por si algo pasa']].filter(r=>r[2]>0);
   return `<div class="fl"><div class="t" style="border:0;margin:0;padding:0"><span>Tu ganancia</span><span class="in">${money(g)}</span></div>
   <p class="mut" style="margin:10px 0 0">Los ${money(p)} se reparten así:</p>
   <div class="bar">${rows.map(r=>`<i style="background:${r[0]};width:${r[2]/p*100}%"></i>`).join('')}</div>
