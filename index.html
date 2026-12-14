@@ -113,8 +113,8 @@ dialog h3{margin:0 0 4px;font-size:22px}
   <div class="pick"><img id="aImg" alt="" hidden><button type="button" class="ghost" id="aPick">📷 Foto</button><input type="file" id="aFile" accept="image/*" hidden></div>
   <div class="row"><div><label for="aN">¿Qué vendiste?</label><input id="aN" placeholder="Jersey"></div><div><label for="aB">Marca</label><input id="aB" list="dlB" placeholder="Lacoste" autocomplete="off"></div></div>
   <label for="aDe">¿De quién es?</label><input id="aDe" list="dlD" placeholder="Nombre del aliado" autocomplete="off">
-  <div class="row"><div><label for="aP">Vendido en</label><input id="aP" inputmode="numeric" placeholder="150000"></div><div><label for="aD">Le das al dueño</label><input id="aD" inputmode="numeric" placeholder="100000"></div></div>
-  <div class="row"><div><label for="aX">Costo extra</label><input id="aX" inputmode="numeric" placeholder="0"></div><div><label for="aM">Pago</label><select id="aM"><option>Efectivo</option><option>Nequi</option><option>Transferencia</option><option>Tarjeta</option><option value="Fiado">Fiado</option></select></div></div>
+  <div class="row"><div><label for="aP">Vendido en</label><input id="aP" inputmode="numeric" placeholder="150000"></div><div><label for="aDu">Le das al dueño</label><input id="aDu" inputmode="numeric" placeholder="100000"></div></div>
+  <div class="row"><div><label for="aX">Costo extra</label><input id="aX" inputmode="numeric" placeholder="0"></div><div><label for="aMe">Pago</label><select id="aMe"><option>Efectivo</option><option>Nequi</option><option>Transferencia</option><option>Tarjeta</option><option value="Fiado">Fiado</option></select></div></div>
   <label for="aCl">Cliente</label><select id="aCl"></select>
   <div class="row" id="aNew" style="display:none;margin-top:6px"><div><input id="aClN" aria-label="Nombre" placeholder="Nombre"></div><div><input id="aClT" aria-label="Celular" inputmode="tel" placeholder="Celular"></div></div>
   <div class="calc" id="aCalc"></div>
@@ -177,7 +177,7 @@ const S={movs:{},prods:{},clis:{},cfg:{}};
 let view=(location.hash.slice(1)||'inicio').replace('movimientos','ventas'),mode='local',db=null,base='',mf='todo';
 
 /* ---------- ajustes ---------- */
-const cfg=()=>{const c={name:'7eloop Ledger',corte:12,inicio:'2026-12-12',pct:25,pctL:12,pctA:20,fijos:DEF_F,colchon:100000,...(S.cfg.main||{})};
+const cfg=()=>{const c={name:'7eloop Ledger',corte:12,inicio:'2026-12-12',pct:25,pctL:12,pctA:20,ins:1000,fijos:DEF_F,colchon:100000,...(S.cfg.main||{})};
   if(c.name==='Mi '+'Caja')c.name='7eloop Ledger';
   if(!Array.isArray(c.fijos))c.fijos=DEF_F;
   const cs=(c.sobres||[]).find(x=>x.id==='colchon');if(!c.v10&&cs)c.colchon=cs.meta;
@@ -214,7 +214,8 @@ const fmtDate=t=>new Date(t).toLocaleString('es-CO',{day:'numeric',month:'short'
 
 /* ---------- cálculos ---------- */
 const costoV=m=>(m.items||[]).reduce((s,i)=>s+i.q*(i.c||0),0);
-const ganV=m=>m.monto-costoV(m)-(m.extra||0);
+const insV=m=>m.ins??(cfg().ins??1000);/* copias, bolsa y cinta: fijo por venta */
+const ganV=m=>m.monto-costoV(m)-(m.extra||0)-insV(m);
 const deuda=cid=>arr('movs').reduce((s,m)=>m.cli!==cid?s:(m.t==='venta'||m.t==='aliado')&&m.metodo==='Fiado'?s+m.monto:m.t==='abono'?s-m.monto:s,0);
 const gName=m=>m.cat||m.nota||'Otro';
 const label=m=>m.t==='aliado'?'✦ '+(m.n||'Venta aliada'):m.t==='venta'?(m.items||[]).map(i=>(i.q>1?i.q+'× ':'')+i.n).join(', ')||'Venta':m.t==='abono'?'Abono · '+(S.clis[m.cli]?.n||''):m.t==='gasto'?gName(m):m.t==='compra'?'Compra · '+m.n:m.t==='aporte'?'Capital':m.t==='retiro'?'Retiro':m.t==='apartar'?'Apartado':m.n||m.t;
@@ -238,9 +239,9 @@ function calc(){
     if(m.t==='venta'){const g=ganV(m);let rest=g,lv=0;const a={};
       if(g>0&&ini&&m.f>=ini){const F=R.fill[k]=R.fill[k]||{};const r=reparte(g,F);for(const id in r.a){a[id]=r.a[id];F[id]=(F[id]||0)+r.a[id];R.sobAll[id]+=r.a[id]}rest=r.rest;lv=r.libre}
       R.alloc[m.id]={sob:a,reinv:rest,libre:lv};
-      if(cur){R.mes.ventas+=m.monto;R.mes.n++;R.mes.gan+=g;if(m.extra){R.cats[m.extraCat||'Fotocopias']=(R.cats[m.extraCat||'Fotocopias']||0)+m.extra;R.mes.gastos+=m.extra}}
+      if(cur){R.mes.ventas+=m.monto;R.mes.n++;R.mes.gan+=g;if(insV(m)){R.cats['Copias y bolsa']=(R.cats['Copias y bolsa']||0)+insV(m);R.mes.gastos+=insV(m)}if(m.extra){R.cats[m.extraCat||'Fotocopias']=(R.cats[m.extraCat||'Fotocopias']||0)+m.extra;R.mes.gastos+=m.extra}}
       if(m.metodo!=='Fiado')R.ef+=m.monto;
-      R.ef-=(m.extra||0)+(m.items||[]).filter(i=>!i.pid||S.prods[i.pid]?.f).reduce((t,i)=>t+i.q*(i.c||0),0)}
+      R.ef-=(m.extra||0)+insV(m)+(m.items||[]).filter(i=>!i.pid||S.prods[i.pid]?.f).reduce((t,i)=>t+i.q*(i.c||0),0)}
     if(m.t==='aliado'){const g=ganA(m);const a={};let lv=Math.max(0,g);
       if(g>0){const F=R.fill[k]=R.fill[k]||{};const r=reparteA(g,F);for(const id in r.a){a[id]=r.a[id];if(id!=='libre')F[id]=(F[id]||0)+r.a[id];R.sobAll[id]+=r.a[id]}lv=r.libre}
       R.alloc[m.id]={sob:a,reinv:0,libre:lv};
@@ -303,6 +304,8 @@ V.calculadora=()=>`<div class="row"><div><label for="qC">Costó</label><input id
 V.ajustes=()=>{const c=cfg();return `<h2 style="margin-top:0">Reparto de la ganancia</h2>
   <div class="row"><div><label for="sP">% gastos</label><input id="sP" inputmode="numeric" value="${c.pct??25}"></div><div><label for="sL">% para ti</label><input id="sL" inputmode="numeric" value="${c.pctL??12}"></div></div>
   <p class="mut">El resto se reinvierte.</p>
+  <label for="sI">Copias y bolsa por venta</label><input id="sI" inputmode="numeric" value="${c.ins??1000}">
+  <p class="mut">Sale de cada venta antes de la ganancia.</p>
   <label for="sA">✦ Ventas aliadas: % a gastos</label><input id="sA" inputmode="numeric" value="${c.pctA??20}">
   <p class="mut">Lo demás de una venta aliada es ganancia tuya.</p>
   <h2>Gastos fijos</h2>
@@ -324,23 +327,24 @@ function render(){R0=calc();
 
 /* lo que vuelve a la caja para comprar: costo de la prenda + reinversión */
 /* a dónde va cada peso de la venta: todo suma lo que te pagaron */
-function flujo(p,c,x,g,sob,libre,rest){
+function flujo(p,c,x,g,sob,libre,rest,ins=0){
   if(g<=0)return `<div class="t"><span>Ganancia</span><span class="out">${money(g)}</span></div><p class="mut" style="margin:6px 0 0">Esta venta no deja ganancia.</p>`;
   const ap=Object.values(sob).reduce((a,b)=>a+b,0),cj=c+rest,
     rows=[['#7039C8','Vuelve a tu caja',cj,`${money(c)} de la prenda + ${money(rest)} de ganancia para reinvertir`],
       ['#1f1f24','Gastos fijos y colchón',ap,'Apártalo para tus cuentas del mes'],
       ['#1e9e5a','Para ti',libre,'Tu plata libre']];
-  if(x)rows.push(['#c9c9d1','Costo extra',x,'Fotocopia, bolsa…']);
+  if(ins)rows.push(['#F2B705','Copias y bolsa',ins,'Copia, bolsa, cinta']);
+  if(x)rows.push(['#c9c9d1','Costo extra',x,'Otro gasto de esta venta']);
   const v=rows.filter(r=>r[2]>0);
   const pc=v=>{const n=v/p*100;return (n<10?n.toFixed(1):Math.round(n)).toString().replace('.',',')+' %'};
   return `<div class="fl"><div class="t" style="border:0;margin:0;padding:0"><span>Ganancia</span><span class="in">${money(g)}</span></div>
   <p class="mut" style="margin:10px 0 0">Tus ${money(p)} se reparten así:</p>
   <div class="bar">${v.map(r=>`<i style="background:${r[0]};width:${r[2]/p*100}%"></i>`).join('')}</div>
-  ${v.map(r=>`<div class="it"><span class="d" style="background:${r[0]}"></span><span>${r[1]} <em class="pc" style="color:${r[0]==='#c9c9d1'?'#8a8a94':r[0]}">${pc(r[2])}</em><small>${r[3]}</small></span><b>${money(r[2])}</b></div>`).join('')}
+  ${v.map(r=>`<div class="it"><span class="d" style="background:${r[0]}"></span><span>${r[1]} <em class="pc" style="color:${r[0]==='#c9c9d1'?'#8a8a94':r[0]==='#F2B705'?'#9a7400':r[0]}">${pc(r[2])}</em><small>${r[3]}</small></span><b>${money(r[2])}</b></div>`).join('')}
   <div class="tot"><span>Total</span><span>${money(p)}</span></div></div>`}
 const caja2=(c,r)=>`<div class="t" style="margin-top:6px"><span>Vuelve a tu caja</span><span>${money(c+r)}</span></div><div><span>Plata de la prenda</span><b>${money(c)}</b></div><div><span>Reinversión</span><b class="bl">${money(r)}</b></div>`;
 /* desglose de una venta */
-function desglose(p,c,x){const g=p-c-x,r=reparte(g,R0.sobMes);if(!p)return '<span class="mut">Escribe en cuánto lo vendiste</span>';const sb={};for(const k in r.a)if(k!=='libre')sb[k]=r.a[k];return flujo(p,c,x,g,sb,r.libre,r.rest);}
+function desglose(p,c,x){const ins=cfg().ins??1000,g=p-c-x-ins,r=reparte(g,R0.sobMes);if(!p)return '<span class="mut">Escribe en cuánto lo vendiste</span>';const sb={};for(const k in r.a)if(k!=='libre')sb[k]=r.a[k];return flujo(p,c,x,g,sb,r.libre,r.rest,ins);}
 
 /* ---------- venta ---------- */
 function vCalc(){$('#vCalc').innerHTML=desglose(num($('#vP').value),num($('#vC').value),num($('#vX').value));$('#vNew').style.display=$('#vCl').value==='__new'?'flex':'none'}
@@ -358,23 +362,23 @@ $('#dVenta').onclose=async()=>{if($('#dVenta').returnValue!=='ok')return;
   if(cli==='__new'){const n=$('#vClN').value.trim();if(!n)return toast('Falta el nombre');cli=uid();await put('clis',{id:cli,n,tel:$('#vClT').value.trim()})}
   if(metodo==='Fiado'&&!cli)return toast('Fiado necesita cliente');
   const x=num($('#vX').value);
-  await put('movs',{id:uid(),t:'venta',f:Date.now(),monto:p,extra:x,extraCat:x?$('#vXc').value:null,metodo,cli:cli||null,items:[{n:$('#vN').value.trim()||'Venta',b:$('#vB').value.trim(),q:1,p,c:num($('#vC').value),...(sellPid?{pid:sellPid}:{})}]});
+  await put('movs',{id:uid(),t:'venta',f:Date.now(),monto:p,ins:cfg().ins??1000,extra:x,extraCat:x?$('#vXc').value:null,metodo,cli:cli||null,items:[{n:$('#vN').value.trim()||'Venta',b:$('#vB').value.trim(),q:1,p,c:num($('#vC').value),...(sellPid?{pid:sellPid}:{})}]});
   if(sellPid&&S.prods[sellPid]){const pr=S.prods[sellPid],n=$('#vN').value.trim(),c=num($('#vC').value);const b=$('#vB').value.trim();if(n!==pr.n||c!==pr.c||b!==(pr.b||''))await put('prods',{...pr,n:n||pr.n,c,b})}
   toast('Venta guardada')};
 
 /* ---------- venta aliada ---------- */
 let aImg='';fotoPicker('#aPick','#aFile','#aImg',null,d=>aImg=d);
-function aCalc(){const g=num($('#aP').value)-num($('#aD').value)-num($('#aX').value),r=reparteA(g,R0.sobMes),cf=cfg();
+function aCalc(){const g=num($('#aP').value)-num($('#aDu').value)-num($('#aX').value),r=reparteA(g,R0.sobMes),cf=cfg();
   $('#aCalc').innerHTML=`<div class="t"><span>Tu ganancia</span><span class="${g<0?'out':'in'}">${money(g)}</span></div>${g>0?cf.sobres.filter(s=>s.tipo!=='libre'&&r.a[s.id]).map(s=>`<div><span>${esc(s.n)}</span><b>${money(r.a[s.id])}</b></div>`).join('')+`<div><span>Para ti</span><b class="in">${money(r.libre)}</b></div>`:''}`;
   $('#aNew').style.display=$('#aCl').value==='__new'?'flex':'none'}
 function openAli(){$('#fAli').reset();listas();aImg='';$('#aImg').hidden=true;$('#aCl').innerHTML=cliOpts('');aCalc();$('#dAli').showModal()}
-['aP','aD','aX'].forEach(i=>$('#'+i).oninput=aCalc);$('#aCl').onchange=aCalc;
+['aP','aDu','aX'].forEach(i=>$('#'+i).oninput=aCalc);$('#aCl').onchange=aCalc;
 $('#dAli').onclose=async()=>{if($('#dAli').returnValue!=='ok')return;
   const p=num($('#aP').value);if(p<=0)return toast('Falta el precio');
-  let cli=$('#aCl').value;const metodo=$('#aM').value;
+  let cli=$('#aCl').value;const metodo=$('#aMe').value;
   if(cli==='__new'){const n=$('#aClN').value.trim();if(!n)return toast('Falta el nombre');cli=uid();await put('clis',{id:cli,n,tel:$('#aClT').value.trim()})}
   if(metodo==='Fiado'&&!cli)return toast('Fiado necesita cliente');const x=num($('#aX').value);
-  await put('movs',{id:uid(),t:'aliado',f:Date.now(),monto:p,dueno:num($('#aD').value),extra:x,extraCat:x?'Fotocopias':null,metodo,cli:cli||null,n:$('#aN').value.trim()||'Venta aliada',b:$('#aB').value.trim(),de:$('#aDe').value.trim(),img:aImg});
+  await put('movs',{id:uid(),t:'aliado',f:Date.now(),monto:p,dueno:num($('#aDu').value),extra:x,extraCat:x?'Fotocopias':null,metodo,cli:cli||null,n:$('#aN').value.trim()||'Venta aliada',b:$('#aB').value.trim(),de:$('#aDe').value.trim(),img:aImg});
   toast('Venta aliada guardada')};
 
 /* ---------- gasto ---------- */
@@ -394,7 +398,7 @@ function openMov(id){const m=S.movs[id];if(!m)return;movId=id;const ed=$('#mvEd'
   $('#mvS').textContent=fmtDate(m.f)+(m.metodo?' · '+m.metodo:'')+(m.cli?' · '+(S.clis[m.cli]?.n||''):'');
   ed.innerHTML='';$('#mvOk').style.display='none';const ph=fotoMov(m);if(ph)ed.innerHTML=`<img class="big" src="${esc(ph)}" alt="">`;
   if(m.t==='venta'){const it=m.items||[],c=costoV(m);
-    {const g=ganV(m),a=R0.alloc[id]||{sob:{},libre:0,reinv:0},sb={};for(const k in a.sob)if(k!=='libre')sb[k]=a.sob[k];$('#mvCalc').innerHTML=`<div><span>Costó</span><span>${money(c)}</span></div>`+flujo(m.monto,c,m.extra||0,g,sb,a.libre,a.reinv)}
+    {const g=ganV(m),a=R0.alloc[id]||{sob:{},libre:0,reinv:0},sb={};for(const k in a.sob)if(k!=='libre')sb[k]=a.sob[k];$('#mvCalc').innerHTML=`<div><span>Costó</span><span>${money(c)}</span></div>`+flujo(m.monto,c,m.extra||0,g,sb,a.libre,a.reinv,insV(m))}
     if(it.length===1){$('#mvOk').style.display='';
       ed.innerHTML+=`<label for="eN">¿Qué vendiste?</label><input id="eN" value="${esc(it[0].n)}">
       <div class="row"><div><label for="eC">Costó</label><input id="eC" inputmode="numeric" value="${it[0].c||0}"></div><div><label for="eP">Vendido en</label><input id="eP" inputmode="numeric" value="${it[0].p}"></div><div><label for="eX">Extra</label><input id="eX" inputmode="numeric" value="${m.extra||0}"></div></div>
@@ -463,7 +467,7 @@ $('#main').addEventListener('click',async e=>{const t=e.target.closest('button')
   if(t.id==='save'){const fijos=[...document.querySelectorAll('#fij .ed')].map(r=>{const i=r.querySelectorAll('input');return{n:i[0].value.trim(),v:num(i[1].value)}}).filter(f=>f.n);
     const pc=Math.min(90,Math.max(0,Math.round(num($('#sP').value)))),pl=Math.min(100-pc,Math.max(0,Math.round(num($('#sL').value))));
     const pa=Math.min(100,Math.max(0,Math.round(num($('#sA').value))));
-    t.blur();await put('cfg',{...(S.cfg.main||{}),id:'main',fijos,pct:pc,pctL:pl,pctA:pa,colchon:num($('#sC').value),v5:true,v6:true,v7:true,v8:true,v10:true});toast('Guardado')}
+    t.blur();await put('cfg',{...(S.cfg.main||{}),id:'main',fijos,pct:pc,pctL:pl,pctA:pa,ins:Math.max(0,Math.round(num($('#sI').value))),colchon:num($('#sC').value),v5:true,v6:true,v7:true,v8:true,v10:true});toast('Guardado')}
   if(t.id==='bak'){const blob=new Blob([JSON.stringify({app:'7eloop-ledger',v:1,fecha:new Date().toISOString(),datos:S})],{type:'application/json'});const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download='7eloop-copia-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('Copia descargada')}
   if(t.id==='resBtn')$('#res').click();
   if(t.id==='wipe')confirmar('Se borran todos los movimientos.',async()=>{for(const id of Object.keys(S.movs))await del('movs',id)});
