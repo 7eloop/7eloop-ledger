@@ -228,7 +228,7 @@ function reparte(g,F){const c=cfg(),pct=Math.min(100,Math.max(0,c.pct??25)),pl=M
 /* venta aliada: una parte llena gastos fijos y colchón; todo lo demás es tuyo */
 function reparteA(g,F){const c=cfg(),pct=Math.min(100,Math.max(0,c.pctA??20));const a={};g=Math.max(0,g);let q=g*pct/100,u=0;
   for(const x of c.sobres.filter(x=>x.tipo!=='libre')){const v=Math.min(q,Math.max(0,(x.meta||0)-(F[x.id]||0)));if(v>0){a[x.id]=v;q-=v;u+=v}}
-  const ri=g*Math.min(100,Math.max(0,c.pctAR??20))/100,lb=Math.max(0,g-u-ri);a.libre=lb;return{a,rest:g-u-lb,libre:lb}}
+  const ri=0/* aliados: nada a reinversión, solo gastos fijos y el resto para ti */,lb=Math.max(0,g-u-ri);a.libre=lb;return{a,rest:g-u-lb,libre:lb}}
 const ganA=m=>m.monto-(m.dueno||0)-(m.extra||0);
 const fotoMov=m=>m.img||(m.items||[]).map(i=>i.pid&&S.prods[i.pid]?.img).find(Boolean)||'';
 const marcaMov=m=>m.b||(m.items||[]).map(i=>i.b||(i.pid&&S.prods[i.pid]?.b)).find(Boolean)||'';
@@ -321,8 +321,8 @@ V.ajustes=()=>{const c=cfg();return `<h2 style="margin-top:0">Reparto de la gana
   <label for="sI">Copias y bolsa por venta</label><input id="sI" inputmode="numeric" value="${c.ins??1000}">
   <p class="mut">Sale de cada venta antes de la ganancia.</p>
   <h2>✦ Ventas aliadas</h2>
-  <div class="row"><div><label for="sA">% gastos</label><input id="sA" inputmode="numeric" value="${c.pctA??20}"></div><div><label for="sAR">% reinversión</label><input id="sAR" inputmode="numeric" value="${c.pctAR??20}"></div></div>
-  <p class="mut">Lo demás es ganancia tuya.</p>
+  <label for="sA">% a gastos fijos</label><input id="sA" inputmode="numeric" value="${c.pctA??20}">
+  <p class="mut">Lo demás es ganancia tuya. Nada va a reinversión.</p>
   <h2>Gastos fijos</h2>
   <div id="fij">${c.fijos.map(f=>fRow(f)).join('')}</div>
   <button class="ghost" id="addF">+ Agregar</button>
@@ -488,7 +488,7 @@ $('#main').addEventListener('click',async e=>{const t=e.target.closest('button')
   if(t.id==='save'){const fijos=[...document.querySelectorAll('#fij .ed')].map(r=>{const i=r.querySelectorAll('input');return{n:i[0].value.trim(),v:num(i[1].value)}}).filter(f=>f.n);
     const pc=Math.min(90,Math.max(0,Math.round(num($('#sP').value)))),pl=Math.min(100-pc,Math.max(0,Math.round(num($('#sL').value))));
     const pa=Math.min(100,Math.max(0,Math.round(num($('#sA').value))));
-    t.blur();await put('cfg',{...(S.cfg.main||{}),id:'main',fijos,pct:pc,pctL:pl,pctA:pa,pctAR:Math.min(100-pa,Math.max(0,Math.round(num($('#sAR').value)))),ins:Math.max(0,Math.round(num($('#sI').value))),colchon:num($('#sC').value),v5:true,v6:true,v7:true,v8:true,v10:true,v11:true});toast('Guardado')}
+    t.blur();await put('cfg',{...(S.cfg.main||{}),id:'main',fijos,pct:pc,pctL:pl,pctA:pa,pctAR:0,ins:Math.max(0,Math.round(num($('#sI').value))),colchon:num($('#sC').value),v5:true,v6:true,v7:true,v8:true,v10:true,v11:true});toast('Guardado')}
   if(t.id==='bak'){const blob=new Blob([JSON.stringify({app:'7eloop-ledger',v:1,fecha:new Date().toISOString(),datos:S})],{type:'application/json'});const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download='7eloop-copia-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('Copia descargada')}
   if(t.id==='resBtn')$('#res').click();
   if(t.id==='wipe')confirmar('Se borran todos los movimientos.',async()=>{for(const id of Object.keys(S.movs))await del('movs',id)});
