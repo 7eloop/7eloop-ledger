@@ -39,6 +39,8 @@ main{padding:20px 16px 110px}
 .kpi{background:var(--card);border-radius:14px;padding:14px}
 .kpi b{display:block;font-size:clamp(20px,5vw,26px);font-weight:700;line-height:1.15;overflow-wrap:anywhere}
 .kpi span{font-size:13px;color:var(--mut)}
+.kpi small{display:block;font-size:12px;color:var(--mut);margin-top:5px;line-height:1.35}.kpi.k1{border:2px solid var(--brand)}
+.mini{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 2px 0;font-size:13px;color:var(--mut)}.mini b{color:var(--fg,inherit);font-weight:600}
 .in{color:var(--green)}.out{color:var(--brand)}.bl{color:var(--green)}
 h2{font-size:20px;margin:28px 0 10px}
 .mut{color:var(--mut);font-size:13px}
@@ -240,13 +242,13 @@ const galeria=fs=>fs.map(f=>`<img src="${esc(f)}" alt="">`).join('');
 const marcaMov=m=>m.b||(m.items||[]).map(i=>i.b||(i.pid&&S.prods[i.pid]?.b)).find(Boolean)||'';
 function calc(){
   const c=cfg(),sob=c.sobres,ini=inicioTs(),ms=arr('movs').sort((a,b)=>a.f-b.f),act=pKey(Date.now());
-  const R={alloc:{},sobAll:{},gastSob:{},fill:{},mes:{ventas:0,n:0,gan:0,gastos:0,ali:0,nA:0},fijoG:{},cats:{},ef:0};
+  const R={alloc:{},sobAll:{},gastSob:{},fill:{},mes:{ventas:0,n:0,gan:0,gastos:0,ali:0,nA:0,costo:0,rein:0,fij:0,ti:0,ins:0},fijoG:{},cats:{},ef:0};
   sob.forEach(x=>{R.sobAll[x.id]=0;R.gastSob[x.id]=0});
   for(const m of ms){const k=pKey(m.f),cur=k===act;
     if(m.t==='venta'){const g=ganV(m);let rest=g,lv=0;const a={};
       if(g>0&&ini&&m.f>=ini){const F=R.fill[k]=R.fill[k]||{};const r=reparte(g,F);for(const id in r.a){a[id]=r.a[id];F[id]=(F[id]||0)+r.a[id];R.sobAll[id]+=r.a[id]}rest=r.rest;lv=r.libre}
       R.alloc[m.id]={sob:a,reinv:rest,libre:lv};
-      if(cur){R.mes.ventas+=m.monto;R.mes.n++;R.mes.gan+=g;if(insV(m)){R.cats['Copias y bolsa']=(R.cats['Copias y bolsa']||0)+insV(m);R.mes.gastos+=insV(m)}if(m.extra){R.cats[m.extraCat||'Fotocopias']=(R.cats[m.extraCat||'Fotocopias']||0)+m.extra;R.mes.gastos+=m.extra}}
+      if(cur){R.mes.ventas+=m.monto;R.mes.n++;R.mes.gan+=g;R.mes.costo+=costoV(m);R.mes.ins+=insV(m)+(m.extra||0);R.mes.rein+=rest;R.mes.ti+=lv;for(const id in a)if(id!=='libre')R.mes.fij+=a[id];if(insV(m)){R.cats['Copias y bolsa']=(R.cats['Copias y bolsa']||0)+insV(m);R.mes.gastos+=insV(m)}if(m.extra){R.cats[m.extraCat||'Fotocopias']=(R.cats[m.extraCat||'Fotocopias']||0)+m.extra;R.mes.gastos+=m.extra}}
       if(m.metodo!=='Fiado')R.ef+=m.monto;
       R.ef-=(m.extra||0)+insV(m)+(m.items||[]).filter(i=>!i.pid||S.prods[i.pid]?.f).reduce((t,i)=>t+i.q*(i.c||0),0)}
     if(m.t==='aliado'){const g=ganA(m);const a={};let lv=Math.max(0,g),ra=0;
@@ -273,11 +275,12 @@ let R0=calc();
 const V={};
 V.inicio=R=>{const c=cfg(),M=R.mes,FG=R.fijoG,cats=Object.entries(R.cats).sort((a,b)=>b[1]-a[1]);
   return `<div class="kpis">
-    <div class="kpi"><span>Para reinvertir</span><b class="in">${money(R.caja)}</b></div>
-    <div class="kpi"><span>Vendido (${M.n})</span><b>${money(M.ventas)}</b></div>
-    <div class="kpi"><span>Te deben</span><b>${money(R.cobrar||0)}</b></div>
-    <div class="kpi"><span>Gastado</span><b class="out">${money(M.gastos)}</b></div>
+    <div class="kpi"><span>Vendido (${M.n})</span><b>${money(M.ventas)}</b><small>Todo lo que entró este mes</small></div>
+    <div class="kpi k1"><span>Para reinvertir</span><b class="in">${money(M.costo+M.rein)}</b><small>Prendas ${money(M.costo)} + ganancia ${money(M.rein)}</small></div>
+    <div class="kpi"><span>Gastos fijos y colchón</span><b>${money(M.fij)}</b><small>Apártalo para las cuentas</small></div>
+    <div class="kpi"><span>Para ti</span><b class="in">${money(M.ti)}</b><small>Tu ganancia de las ventas</small></div>
   </div>
+  <div class="mini"><span>Copias y extras <b>${money(M.ins)}</b></span><span>Te deben <b>${money(R.cobrar||0)}</b></span><span>Gastado <b>${money(M.gastos)}</b></span></div>
   ${M.nA?`<div class="sob" style="margin-top:10px"><div class="top"><b>✦ Aliados del mes</b><span class="amt in">${money(M.ali)}</span></div><span class="mut">${M.nA} ${M.nA===1?'venta':'ventas'} · ganancia neta</span></div>`:''}
   <h2>Sobres · ${esc(pName(Date.now()))}</h2>
   ${c.sobres.filter(x=>x.tipo!=='libre').map(x=>{const v=R.sobMes[x.id]||0,p=x.meta?Math.min(100,v/x.meta*100):0;return `<div class="sob"><div class="top"><b>${esc(x.n)}</b><span class="amt">${money(v)} <span class="mut">/ ${money(x.meta)}</span></span></div><div class="track"><i class="${p>=100?'full':''}" style="width:${p}%"></i></div><span class="mut">Guardado: ${money(R.saldo[x.id])}</span></div>`}).join('')}
