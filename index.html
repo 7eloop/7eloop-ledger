@@ -84,7 +84,10 @@ dialog h3{margin:0 0 4px;font-size:22px}
 .th{width:54px;height:54px;border-radius:12px;object-fit:cover;flex:none;background:var(--card);display:grid;place-items:center;color:var(--mut);font-size:20px}
 .big{display:block;width:100%;max-height:260px;object-fit:cover;border-radius:14px;margin:8px 0 2px}
 .pick{display:flex;gap:10px;align-items:center;margin-top:6px}
-.pick img{width:72px;height:72px;border-radius:12px;object-fit:cover}
+.pick{flex-wrap:wrap}.pick img{width:72px;height:72px;border-radius:12px;object-fit:cover;display:block}
+.ph{position:relative}.ph .x{position:absolute;top:-7px;right:-7px;width:24px;height:24px;min-height:0;border-radius:50%;padding:0;font-size:13px;line-height:24px;background:#1f1f24;color:#fff;border:2px solid var(--bg,#fff)}
+.pics{display:flex;gap:8px;overflow-x:auto;margin:8px 0 2px;scroll-snap-type:x mandatory}.pics img{flex:none;height:240px;max-width:88%;object-fit:cover;border-radius:14px;scroll-snap-align:start}.pics img:only-child{width:100%;max-width:100%}
+.thw{position:relative;flex:none}.thw .n{position:absolute;right:-4px;bottom:-4px;background:var(--acc);color:#fff;font-size:10px;font-weight:700;border-radius:9px;padding:1px 5px}
 .brand{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);font-weight:600}
 .hist li{cursor:default}
 .fab button.a{background:light-dark(#efe8fb,#2a2140);color:var(--acc)}
@@ -102,7 +105,7 @@ dialog h3{margin:0 0 4px;font-size:22px}
 <div class="fab"><button class="g" id="bVenta">+ Venta</button><button class="a" id="bAli">✦ Aliado</button><button class="k" id="bGasto">− Gasto</button></div>
 
 <dialog id="dVenta"><form method="dialog" id="fVenta">
-  <h3 id="vT">Venta</h3><p class="mut" id="vS" style="margin:0"></p><img id="vImg" class="big" alt="" hidden>
+  <h3 id="vT">Venta</h3><p class="mut" id="vS" style="margin:0"></p><div id="vImg" class="pics" hidden></div>
   <div class="row"><div><label for="vN">¿Qué vendiste?</label><input id="vN" placeholder="Buzo polar"></div><div><label for="vB">Marca</label><input id="vB" list="dlB" placeholder="Columbia" autocomplete="off"></div></div>
   <div class="row"><div><label for="vC">Costó</label><input id="vC" inputmode="numeric" placeholder="38000"></div><div><label for="vP">Vendido en</label><input id="vP" inputmode="numeric" placeholder="80000"></div></div>
   <div class="row"><div><label for="vX">Costo extra</label><input id="vX" inputmode="numeric" placeholder="0"></div><div><label for="vXc">¿Qué?</label><select id="vXc"></select></div></div>
@@ -139,7 +142,7 @@ dialog h3{margin:0 0 4px;font-size:22px}
 <datalist id="dlB"></datalist><datalist id="dlD"></datalist>
 <dialog id="dProd"><form method="dialog" id="fProd">
   <h3 id="pT">Producto</h3>
-  <div class="pick"><img id="pImg" alt="" hidden><button type="button" class="ghost" id="pPick">📷 Foto</button><button type="button" class="ghost" id="pRm" hidden>Quitar</button><input type="file" id="pFile" accept="image/*" hidden></div>
+  <div class="pick" id="pPics"></div><input type="file" id="pFile" accept="image/*" multiple hidden>
   <label for="pB">Marca</label><input id="pB" list="dlB" placeholder="Escribe la marca" autocomplete="off">
   <label for="pN">¿Qué es?</label><input id="pN" placeholder="Chaleco negro">
   <div class="row"><div><label for="pC">Costó</label><input id="pC" inputmode="numeric" placeholder="38000"></div><div><label for="pNo">Talla / nota</label><input id="pNo" placeholder="L"></div></div>
@@ -230,7 +233,10 @@ function reparteA(g,F){const c=cfg(),pct=Math.min(100,Math.max(0,c.pctA??20));co
   for(const x of c.sobres.filter(x=>x.tipo!=='libre')){const v=Math.min(q,Math.max(0,(x.meta||0)-(F[x.id]||0)));if(v>0){a[x.id]=v;q-=v;u+=v}}
   const ri=0/* aliados: nada a reinversión, solo gastos fijos y el resto para ti */,lb=Math.max(0,g-u-ri);a.libre=lb;return{a,rest:g-u-lb,libre:lb}}
 const ganA=m=>m.monto-(m.dueno||0)-(m.extra||0);
+const fotosP=p=>p?(p.fotos&&p.fotos.length?p.fotos:(p.img?[p.img]:[])):[];
 const fotoMov=m=>m.img||(m.items||[]).map(i=>i.pid&&S.prods[i.pid]?.img).find(Boolean)||'';
+const fotosMov=m=>{const a=[];if(m.img)a.push(m.img);(m.items||[]).forEach(i=>{if(i.pid)fotosP(S.prods[i.pid]).forEach(f=>a.includes(f)||a.push(f))});return a};
+const galeria=fs=>fs.map(f=>`<img src="${esc(f)}" alt="">`).join('');
 const marcaMov=m=>m.b||(m.items||[]).map(i=>i.b||(i.pid&&S.prods[i.pid]?.b)).find(Boolean)||'';
 function calc(){
   const c=cfg(),sob=c.sobres,ini=inicioTs(),ms=arr('movs').sort((a,b)=>a.f-b.f),act=pKey(Date.now());
@@ -294,7 +300,7 @@ let iq='',im='disp';
 function invList(){const V=vendidos(),q=iq.toLowerCase();
   const ps=arr('prods').filter(p=>p.f&&(im==='disp')===!V[p.id]).filter(p=>!q||(p.n+' '+(p.b||'')+' '+(p.nota||'')).toLowerCase().includes(q)).sort((a,b)=>im==='disp'?a.f-b.f:(V[b.id].f-V[a.id].f));
   if(!ps.length)return `<div class="empty">${im==='disp'?(arr('prods').some(p=>p.f)?'Nada disponible':'Agrega lo que tienes para vender'):'Nada vendido todavía'}</div>`;
-  return `<ul class="list inv">${ps.map(p=>{const m=V[p.id];const th=p.img?`<img class="th" src="${esc(p.img)}" alt="">`:'<span class="th">👕</span>',br=p.b?`<span class="brand">${esc(p.b)}</span>`:'';return m?`<li data-mov="${esc(m.id)}" tabindex="0" role="button">${th}<div>${br}<b>${esc(p.n)}</b><small>${p.nota?esc(p.nota)+' · ':''}vendido ${fmtDate(m.f)} · en ${dias(p.f)-dias(m.f)} días${m.cli?' · '+esc(S.clis[m.cli]?.n||''):''}</small></div><span class="amt in">${money(m.monto)}</span></li>`
+  return `<ul class="list inv">${ps.map(p=>{const m=V[p.id];const nf=fotosP(p).length,th=p.img?`<span class="thw"><img class="th" src="${esc(p.img)}" alt="">${nf>1?`<span class="n">${nf}</span>`:''}</span>`:'<span class="th">👕</span>',br=p.b?`<span class="brand">${esc(p.b)}</span>`:'';return m?`<li data-mov="${esc(m.id)}" tabindex="0" role="button">${th}<div>${br}<b>${esc(p.n)}</b><small>${p.nota?esc(p.nota)+' · ':''}vendido ${fmtDate(m.f)} · en ${dias(p.f)-dias(m.f)} días${m.cli?' · '+esc(S.clis[m.cli]?.n||''):''}</small></div><span class="amt in">${money(m.monto)}</span></li>`
    :`<li data-sell="${esc(p.id)}" tabindex="0" role="button">${th}<div>${br}<b>${esc(p.n)}</b><small>${p.nota?esc(p.nota)+' · ':''}costó ${money(p.c)} · ${dias(p.f)} días</small></div><button class="ed2" data-ep="${esc(p.id)}" aria-label="Editar">✎</button></li>`}).join('')}</ul>`}
 V.inventario=R=>{const V=vendidos(),all=arr('prods').filter(p=>p.f),disp=all.filter(p=>!V[p.id]),nv=all.length-disp.length;
   return `<div class="kpis"><div class="kpi"><span>Disponibles</span><b>${disp.length}</b></div><div class="kpi"><span>Invertido en stock</span><b>${money(disp.reduce((t,p)=>t+(p.c||0),0))}</b></div></div>
@@ -377,7 +383,7 @@ function desglose(p,c,x){const ins=cfg().ins??1000,g=p-c-x-ins,r=reparte(g,R0.so
 function vCalc(){$('#vCalc').innerHTML=desglose(num($('#vP').value),num($('#vC').value),num($('#vX').value));$('#vNew').style.display=$('#vCl').value==='__new'?'flex':'none'}
 let sellPid=null;
 function openVenta(pid){$('#fVenta').reset();sellPid=pid&&S.prods[pid]?pid:null;const pr=sellPid&&S.prods[sellPid];
-  listas();$('#vT').textContent=pr?'Vender':'Venta';$('#vImg').hidden=!(pr&&pr.img);if(pr&&pr.img)$('#vImg').src=pr.img;$('#vS').textContent=pr?(pr.nota?pr.nota+' · ':'')+dias(pr.f)+' días en stock':'';
+  listas();$('#vT').textContent=pr?'Vender':'Venta';{const fs=fotosP(pr);$('#vImg').hidden=!fs.length;$('#vImg').innerHTML=galeria(fs)}$('#vS').textContent=pr?(pr.nota?pr.nota+' · ':'')+dias(pr.f)+' días en stock':'';
   $('#vXc').innerHTML=DEF_V.map(n=>`<option>${n}</option>`).join('');
   $('#vCl').innerHTML=cliOpts('');
   if(pr){$('#vN').value=pr.n;$('#vB').value=pr.b||'';$('#vC').value=pr.c||0}
@@ -417,7 +423,7 @@ $('#dGasto').onclose=()=>{if($('#dGasto').returnValue!=='ok')return;const m=num(
 let movId=null;
 function openMov(id){const m=S.movs[id];if(!m)return;movId=id;const ed=$('#mvEd');$('#mvT').textContent=(marcaMov(m)?marcaMov(m)+' · ':'')+label(m);
   $('#mvS').textContent=fmtDate(m.f)+(m.metodo?' · '+m.metodo:'')+(m.cli?' · '+(S.clis[m.cli]?.n||''):'');
-  ed.innerHTML='';$('#mvOk').style.display='none';const ph=fotoMov(m);if(ph)ed.innerHTML=`<img class="big" src="${esc(ph)}" alt="">`;
+  ed.innerHTML='';$('#mvOk').style.display='none';const fs=fotosMov(m);if(fs.length)ed.innerHTML=`<div class="pics">${galeria(fs)}</div>`;
   if(m.t==='venta'){const it=m.items||[],c=costoV(m);
     {const g=ganV(m),a=R0.alloc[id]||{sob:{},libre:0,reinv:0},sb={};for(const k in a.sob)if(k!=='libre')sb[k]=a.sob[k];$('#mvCalc').innerHTML=`<div><span>Costó</span><span>${money(c)}</span></div>`+flujo(m.monto,c,m.extra||0,g,sb,a.libre,a.reinv,insV(m))}
     if(it.length===1){$('#mvOk').style.display='';
@@ -445,12 +451,18 @@ const cliOpts=sel=>`<option value="">Ninguno</option>`+arr('clis').sort((a,b)=>a
 
 /* ---------- inventario ---------- */
 let prodId=null;
-let pImg='';fotoPicker('#pPick','#pFile','#pImg','#pRm',d=>pImg=d);
-function openProd(id){prodId=id;const p=S.prods[id]||{};$('#fProd').reset();listas();pImg=p.img||'';$('#pImg').src=pImg;$('#pImg').hidden=!pImg;$('#pRm').hidden=!pImg;$('#pB').value=p.b||'';$('#pT').textContent=id?'Editar producto':'Nuevo producto';$('#pN').value=p.n||'';$('#pC').value=p.c||'';$('#pNo').value=p.nota||'';$('#pDel').style.display=id?'':'none';$('#pOtro').style.display=id?'none':'';$('#dProd').showModal();$('#pN').focus()}
+const MAXF=3;let pFotos=[];
+function pintaFotos(){$('#pPics').innerHTML=pFotos.map((f,i)=>`<span class="ph"><img src="${esc(f)}" alt="Foto ${i+1}"><button type="button" class="x" data-rmf="${i}" aria-label="Quitar foto ${i+1}">✕</button></span>`).join('')+(pFotos.length<MAXF?`<button type="button" class="ghost" id="pPick">📷 ${pFotos.length?'Otra foto':'Foto'}</button>`:'')+`<span class="mut" style="font-size:12px">${pFotos.length}/${MAXF}</span>`;
+  const b=$('#pPick');if(b)b.onclick=()=>$('#pFile').click();
+  $('#pPics').querySelectorAll('[data-rmf]').forEach(x=>x.onclick=()=>{pFotos.splice(+x.dataset.rmf,1);pintaFotos()})}
+$('#pFile').onchange=async()=>{const all=[...$('#pFile').files],fl=all.slice(0,MAXF-pFotos.length);if(all.length>fl.length)toast('Máximo '+MAXF+' fotos');$('#pFile').value='';
+  for(const f of fl){try{pFotos.push(await achicar(f))}catch(e){toast('No se pudo leer una foto')}}
+  pintaFotos()};
+function openProd(id){prodId=id;const p=S.prods[id]||{};$('#fProd').reset();listas();pFotos=fotosP(p).slice(0,MAXF);pintaFotos();$('#pB').value=p.b||'';$('#pT').textContent=id?'Editar producto':'Nuevo producto';$('#pN').value=p.n||'';$('#pC').value=p.c||'';$('#pNo').value=p.nota||'';$('#pDel').style.display=id?'':'none';$('#pOtro').style.display=id?'none':'';$('#dProd').showModal();$('#pN').focus()}
 $('#dProd').onclose=async()=>{const r=$('#dProd').returnValue;
   if(r==='del'&&prodId){if(vendidos()[prodId])return toast('Ya está vendido');return confirmar('Se borra el producto.',()=>del('prods',prodId))}
   if(r!=='ok'&&r!=='otro')return;const n=$('#pN').value.trim();if(!n)return toast('Falta el nombre');
-  const o=S.prods[prodId]||{};await put('prods',{...o,id:prodId||uid(),f:o.f||Date.now(),n,b:$('#pB').value.trim(),img:pImg,c:num($('#pC').value),nota:$('#pNo').value.trim()});toast('Guardado');
+  const o=S.prods[prodId]||{};await put('prods',{...o,id:prodId||uid(),f:o.f||Date.now(),n,b:$('#pB').value.trim(),img:pFotos[0]||'',fotos:pFotos.slice(),c:num($('#pC').value),nota:$('#pNo').value.trim()});toast('Guardado');
   if(r==='otro')openProd(null)};
 
 /* ---------- clientes ---------- */
