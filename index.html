@@ -276,7 +276,7 @@ const V={};
 V.inicio=R=>{const c=cfg(),M=R.mes,FG=R.fijoG,cats=Object.entries(R.cats).sort((a,b)=>b[1]-a[1]);
   return `<div class="kpis">
     <div class="kpi"><span>Vendido (${M.n})</span><b>${money(M.ventas)}</b><small>Todo lo que entró este mes</small></div>
-    <div class="kpi k1"><span>Para reinvertir</span><b class="in">${money(M.costo+M.rein)}</b><small>Prendas ${money(M.costo)} + ganancia ${money(M.rein)}</small></div>
+    <div class="kpi k1"><span>Para reinvertir</span><b class="in">${money(M.costo+M.rein)}</b><small>Costo de las prendas vendidas: <b>${money(M.costo)}</b><br>Ganancia que se reinvierte: <b>${money(M.rein)}</b></small></div>
     <div class="kpi"><span>Gastos fijos y colchón</span><b>${money(M.fij)}</b><small>Apártalo para las cuentas</small></div>
     <div class="kpi"><span>Para ti</span><b class="in">${money(M.ti)}</b><small>Tu ganancia de las ventas</small></div>
   </div>
