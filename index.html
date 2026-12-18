@@ -175,7 +175,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const num=v=>{const n=parseFloat(String(v??'').replace(/[^\d,-]/g,'').replace(',','.'));return isFinite(n)?n:0};
-const DEF_F=[{n:'Alimentación',v:200000},{n:'Claude',v:80000},{n:'Gym',v:120000},{n:'Plan celular',v:28000}];
+const DEF_F=[{n:'Alimentación',v:200000},{n:'Claude',v:80000},{n:'Gym',v:149900},{n:'Plan celular',v:28000}];
 const DEF_V=['Fotocopias','Jabón','Bolsas','Envío','Otro'];
 const OLDF={alim:'Alimentación',claude:'Claude',gym:'Gym',plan:'Plan celular'};
 const S={movs:{},prods:{},clis:{},cfg:{}};
@@ -187,6 +187,7 @@ const cfg=()=>{const c={name:'7eloop Ledger',corte:12,inicio:'2026-12-12',pct:25
   if(!Array.isArray(c.fijos))c.fijos=DEF_F;
   const cs=(c.sobres||[]).find(x=>x.id==='colchon');if(!c.v10&&cs)c.colchon=cs.meta;
   if(!c.v11&&c.colchon===100000)c.colchon=50000;/* plan: colchón pequeño mientras crece */
+  if(!c.v12)c.fijos=c.fijos.map(f=>/^gym$/i.test(f.n||'')&&f.v===120000?{...f,v:149900}:f);/* gym subió a 149.900 */
   if(!c.v8){c.pctL=12}
   c.sobres=[{id:'fijos',n:'Gastos fijos',meta:c.fijos.reduce((t,f)=>t+(f.v||0),0),tipo:'fijo'},{id:'colchon',n:'Colchón',meta:c.colchon||0,tipo:'ahorro'},{id:'libre',n:'Para ti',meta:0,tipo:'libre'}];
   return c};
@@ -503,7 +504,7 @@ $('#main').addEventListener('click',async e=>{const t=e.target.closest('button')
   if(t.id==='save'){const fijos=[...document.querySelectorAll('#fij .ed')].map(r=>{const i=r.querySelectorAll('input');return{n:i[0].value.trim(),v:num(i[1].value)}}).filter(f=>f.n);
     const pc=Math.min(90,Math.max(0,Math.round(num($('#sP').value)))),pl=Math.min(100-pc,Math.max(0,Math.round(num($('#sL').value))));
     const pa=Math.min(100,Math.max(0,Math.round(num($('#sA').value))));
-    t.blur();await put('cfg',{...(S.cfg.main||{}),id:'main',fijos,pct:pc,pctL:pl,pctA:pa,pctAR:0,ins:Math.max(0,Math.round(num($('#sI').value))),colchon:num($('#sC').value),v5:true,v6:true,v7:true,v8:true,v10:true,v11:true});toast('Guardado')}
+    t.blur();await put('cfg',{...(S.cfg.main||{}),id:'main',fijos,pct:pc,pctL:pl,pctA:pa,pctAR:0,ins:Math.max(0,Math.round(num($('#sI').value))),colchon:num($('#sC').value),v5:true,v6:true,v7:true,v8:true,v10:true,v11:true,v12:true});toast('Guardado')}
   if(t.id==='bak'){const blob=new Blob([JSON.stringify({app:'7eloop-ledger',v:1,fecha:new Date().toISOString(),datos:S})],{type:'application/json'});const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download='7eloop-copia-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('Copia descargada')}
   if(t.id==='resBtn')$('#res').click();
   if(t.id==='wipe')confirmar('Se borran todos los movimientos.',async()=>{for(const id of Object.keys(S.movs))await del('movs',id)});
