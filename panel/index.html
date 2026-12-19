@@ -223,6 +223,45 @@ async function sincronizarTienda(silencio) {
 }
 addEventListener('storage', e => { if (e.key === 'micaja.v1') sincronizarTienda(true); });
 
+// Ventas de la ledger que aún no están en la tienda (para mostrarlas como vendidas).
+function vendidasDeLedger() {
+  const d = SEVEN.leerLedger(); if (!d || !d.movs) return [];
+  const ya = new Set([...leerJ(IMP, []), ...Object.values(ligas)]), out = [];
+  for (const m of Object.values(d.movs)) {
+    if (!m || m.t !== 'venta') continue;
+    (m.items || []).forEach((it, k) => {
+      const lp = it.pid ? d.prods[it.pid] : null, clave = it.pid || `mov:${m.id}:${k}`;
+      if (ya.has(clave)) return;
+      const fotos = (lp ? (lp.fotos && lp.fotos.length ? lp.fotos : lp.img ? [lp.img] : []) : m.img ? [m.img] : []).slice(0, 10);
+      if (!fotos.length) return;   // sin foto no se ve bien en la tienda
+      out.push({clave, n: (lp?.n || it.n || 'Prenda').trim(), b: (lp?.b || it.b || '').trim(), c: lp?.c ?? it.c ?? 0,
+        precio: Math.round(it.p || (m.items.length === 1 ? m.monto : 0) || 0), fecha: m.f, fotos});
+    });
+  }
+  return out;
+}
+async function importarVendidas(lista) {
+  const b = $('impVend'); b.disabled = true; const ya = leerJ(IMP, []); let ok = 0, mal = 0;
+  for (const [i, v] of lista.entries()) {
+    b.textContent = `Importando ${i + 1} de ${lista.length}…`;
+    try {
+      const rutas = [];
+      for (const f of v.fotos) {
+        const blob = await (await fetch(f)).blob(), ruta = `${yo.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+        const {error} = await db.storage.from('fotos').upload(ruta, blob, {contentType: blob.type || 'image/jpeg'}); if (error) throw error; rutas.push(ruta);
+      }
+      const nombre = v.n.slice(0, 80);
+      const {data, error} = await db.from('productos').insert({nombre, marca: v.b.slice(0, 40), talla: '', categoria: categoriaDe(nombre),
+        genero: 'unisex', estado: 'Buen estado', precio: v.precio, fotos: rutas, publicacion: 'vendida'}).select('id').single();
+      if (error) throw error;
+      if (v.fecha) await db.from('productos').update({vendido_en: new Date(v.fecha).toISOString()}).eq('id', data.id);
+      await db.from('costos').upsert({producto_id: data.id, costo: Math.round(v.c || 0), notas: 'ledger:' + v.clave});
+      ya.push(v.clave); localStorage.setItem(IMP, JSON.stringify(ya)); ok++;
+    } catch (er) { console.error(er); mal++; }
+  }
+  await cargar(); pintar();
+  aviso(mal ? `Importé ${ok} vendidas. ${mal} no se pudieron, toca Importar otra vez.` : `Listo: ${ok} ventas ya salen como vendidas en la tienda.`);
+}
 function deLedger() {
   try {
     const d = JSON.parse(localStorage.getItem('micaja.v1') || 'null'); if (!d || !d.prods) return [];
@@ -305,6 +344,14 @@ function vPrendas() {
   $('envvar').onclick = () => { modoEnv = !modoEnv; envSel.clear(); vPrendas(); barraEnv(); };
   const pend = deLedger();
   app.querySelector('h2').insertAdjacentHTML('afterend', cardVincular());
+  const vds = vendidasDeLedger();
+  if (vds.length) {
+    app.querySelector('h2').insertAdjacentHTML('afterend', `<div class="card" style="margin-bottom:12px;border-left:4px solid var(--brand)">
+      <b>Tienes ${vds.length} ${vds.length === 1 ? 'venta' : 'ventas'} en tu ledger que no están en la tienda</b>
+      <p class="small mut" style="margin:4px 0 10px">Las subo con sus fotos y el precio en que las vendiste, directo como <b>vendidas</b>. Así la gente ve todo lo que has movido.</p>
+      <button class="btn p" id="impVend">Importar vendidas</button></div>`);
+    $('impVend').onclick = () => importarVendidas(vds);
+  }
   if ($('guardarLigas')) $('guardarLigas').onclick = async () => {
     const b = $('guardarLigas'); b.disabled = true; b.textContent = 'Guardando…';
     const vistos = new Set();
