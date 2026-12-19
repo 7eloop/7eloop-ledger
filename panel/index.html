@@ -161,6 +161,50 @@ function pintar() {
   scrollTo(0, 0);
 }
 
+// ───────── Importar de 7eloop Ledger (misma página web, mismo celular) ─────────
+const IMP = 'seven.importados';
+function deLedger() {
+  try {
+    const d = JSON.parse(localStorage.getItem('micaja.v1') || 'null'); if (!d || !d.prods) return [];
+    const vend = new Set(); for (const m of Object.values(d.movs || {})) if (m.t === 'venta') for (const i of m.items || []) if (i.pid) vend.add(i.pid);
+    const ya = JSON.parse(localStorage.getItem(IMP) || '[]');
+    return Object.values(d.prods).filter(p => p && p.f && !vend.has(p.id) && !ya.includes(p.id));
+  } catch { return []; }
+}
+function categoriaDe(t) {
+  t = t.toLowerCase();
+  return /chaqueta|puffer|chaleco|parka|rompevientos|jacket|vest/.test(t) ? 'chaquetas'
+    : /buzo|hoodie|polar|saco|sueter|suéter|sweater|fleece/.test(t) ? 'buzos'
+    : /camiseta|t-?shirt|polo/.test(t) ? 'camisetas' : /camisa/.test(t) ? 'camisas'
+    : /pantal|jean|jogger|cargo|short/.test(t) ? 'pantalones' : /gorra|cap|gorro|bolso|cinturón|bufanda/.test(t) ? 'accesorios' : 'otros';
+}
+async function importarLedger(lista) {
+  const b = $('importar'); b.disabled = true;
+  const ya = JSON.parse(localStorage.getItem(IMP) || '[]'); let ok = 0, mal = 0;
+  for (const [i, lp] of lista.entries()) {
+    b.textContent = `Importando ${i + 1} de ${lista.length}…`;
+    try {
+      const src = (lp.fotos && lp.fotos.length ? lp.fotos : lp.img ? [lp.img] : []).slice(0, 5);
+      const rutas = [];
+      for (const f of src) {
+        const blob = await (await fetch(f)).blob();
+        const ruta = `${yo.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+        const {error} = await db.storage.from('fotos').upload(ruta, blob, {contentType: blob.type || 'image/jpeg'}); if (error) throw error;
+        rutas.push(ruta);
+      }
+      const nombre = (lp.n || 'Prenda').trim().slice(0, 80);
+      const {data, error} = await db.from('productos').insert({nombre, marca: (lp.b || '').trim().slice(0, 40), talla: '',
+        categoria: categoriaDe(nombre + ' ' + (lp.nota || '')), genero: 'unisex', estado: 'Buen estado',
+        precio: 0, fotos: rutas, publicacion: 'pendiente'}).select('id').single();
+      if (error) throw error;
+      if (lp.c) await db.from('costos').upsert({producto_id: data.id, costo: Math.round(lp.c)});
+      ya.push(lp.id); localStorage.setItem(IMP, JSON.stringify(ya)); ok++;
+    } catch (er) { console.error(er); mal++; }
+  }
+  await cargar(); pintar();
+  aviso(mal ? `Importé ${ok}. ${mal} no se pudieron, toca Importar otra vez.` : `Listo: ${ok} prendas importadas. Ponles precio y talla.`);
+}
+
 // ───────── Prendas ─────────
 function itemPrenda(p, admin = false) {
   const c = costos[p.id];
@@ -169,7 +213,7 @@ function itemPrenda(p, admin = false) {
     <div class="tx">
       <div class="nm">${esc(p.marca)} · ${esc(p.nombre)}</div>
       <div class="small mut">Talla ${esc(p.talla || '—')} · ${fmt(p.precio)}${c != null && !admin ? ' · costo ' + fmt(c) : ''}</div>
-      <div style="margin-top:4px"><span class="tag ${p.publicacion}">${ESTADO_TXT[p.publicacion]}</span></div>
+      <div style="margin-top:4px"><span class="tag ${p.publicacion}">${p.publicacion === 'pendiente' && !p.precio ? 'Falta precio y talla' : ESTADO_TXT[p.publicacion]}</span></div>
       <div class="ac">${admin ? `
         <button class="btn s p" data-a="aprobar" data-id="${p.id}">Aprobar</button>
         <button class="btn s l" data-a="rechazar" data-id="${p.id}">Rechazar</button>` : `
@@ -192,6 +236,14 @@ function vPrendas() {
     ${rech.length ? `<h2 style="margin-top:20px">Rechazadas</h2><p class="small mut" style="margin-bottom:10px">Revisa las fotos o los datos y vuelve a subirlas.</p>${rech.map(p => itemPrenda(p)).join('')}` : ''}
     ${vend.length ? `<h2 style="margin-top:20px">Vendidas</h2>${vend.slice(0, 30).map(p => itemPrenda(p)).join('')}` : ''}`;
   $('nueva').onclick = () => formPrenda();
+  const pend = deLedger();
+  if (pend.length) {
+    app.querySelector('h2').insertAdjacentHTML('afterend', `<div class="card" style="margin-bottom:12px;border-left:4px solid var(--brand)">
+      <b>Tienes ${pend.length} ${pend.length === 1 ? 'prenda' : 'prendas'} en tu 7eloop Ledger</b>
+      <p class="small mut" style="margin:4px 0 10px">Las traigo con sus fotos y lo que te costaron. Quedan <b>pendientes</b>: les pones precio y talla, y al guardar salen en la tienda.</p>
+      <button class="btn p" id="importar">Importar de mi ledger</button></div>`);
+    $('importar').onclick = () => importarLedger(pend);
+  }
   app.onclick = accionPrenda;
 }
 
@@ -278,6 +330,7 @@ function formPrenda(p = null) {
         categoria: f.get('categoria'), genero: f.get('genero'), estado: f.get('estado'), medidas: f.get('medidas').trim() || null,
         precio, negociable: !!f.get('negociable'), envio_incluido: !!f.get('envio_incluido'), fotos: [...fotos, ...subidas]};
       let id = p?.id;
+      if (p && esAdmin() && p.publicacion === 'pendiente' && p.vendedor_id === yo.id) datos.publicacion = 'disponible';
       if (p) { const {error} = await db.from('productos').update(datos).eq('id', id); if (error) throw error; }
       else {
         if (esAdmin()) datos.publicacion = 'disponible';
