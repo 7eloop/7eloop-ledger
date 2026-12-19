@@ -26,6 +26,8 @@ body{background:var(--bg);color:var(--ink)}
 .rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:none;margin:0 -16px;padding-left:16px;padding-right:16px}
 .rail::-webkit-scrollbar{display:none}
 .rail .prod{flex:none;width:44%;max-width:240px;scroll-snap-align:start}
+.envvar{width:100%;margin:4px 0 12px;background:#fff;border:1px dashed var(--brand);color:var(--brand)}
+.envvar.on{background:var(--brand);color:#fff;border-style:solid}
 .tabs{display:flex;gap:4px;margin:6px 0 10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;width:max-content}
 .tabs button{border:0;background:transparent;padding:8px 16px;border-radius:9px;font-weight:600;cursor:pointer;color:var(--mut)}
 .tabs button.on{background:var(--brand);color:#fff}
@@ -81,7 +83,7 @@ body{background:var(--bg);color:var(--ink)}
 .acciones{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(#fff0,var(--bg) 30%);display:flex;gap:8px;max-width:640px;margin:0 auto}
 .acciones .btn{flex:1;padding:15px}
 .acciones .btn.l{background:#fff;border:1px solid var(--line);color:var(--ink)}
-.toast{background:var(--ink);color:#fff;border:0}
+.toast{background:var(--ink);color:#fff;border:0;top:76px;bottom:auto}
 .vacio{color:var(--mut)}
 footer{border-top:1px solid var(--line);margin-top:40px;padding:24px 0 90px;font-size:13px;color:var(--mut);background:#fff}
 footer .wrap{display:flex;flex-direction:column;gap:6px}
@@ -105,6 +107,7 @@ footer .wrap{display:flex;flex-direction:column;gap:6px}
   <div id="selban"></div>
   <div id="nuevos"></div>
   <div class="sec"><h3>La tienda <i>✦</i></h3><span id="cuenta"></span></div>
+  <button class="btn envvar" id="envvar">↗ Enviar varias prendas a un cliente</button>
   <div class="tabs" id="tabs">
     <button data-t="disp" class="on">Disponibles</button>
     <button data-t="vend">Vendidos</button>
@@ -137,7 +140,7 @@ footer .wrap{display:flex;flex-direction:column;gap:6px}
 <script>
 const {db, CATEGORIAS, GENEROS, fmt, esc, wa, etiqueta, fotoUrl} = SEVEN;
 let todos = [], vendedores = {}, tab = 'disp', cat = '', gen = '';
-let directo = false;
+let directo = false, modoSel = false;
 const sel = new Set();
 const BASE = location.origin + location.pathname;
 const params = new URLSearchParams(location.search);
@@ -156,7 +159,7 @@ function tagsDe(p) {
   const t = [];
   if (p.publicacion === 'vendida') t.push('<span class="tag vendida">Vendido</span>');
   else if (p.publicacion === 'apartada') t.push('<span class="tag apartada">Apartada</span>');
-  else if (esNuevo(p)) t.push('<span class="tag nuevo">Nuevo</span>');
+  else if (esNuevo(p)) t.push('<span class="tag nuevo">Recién llegado</span>');
   if (p.envio_incluido && p.publicacion !== 'vendida') t.push('<span class="tag">Envío incluido</span>');
   return t.join('');
 }
@@ -166,7 +169,7 @@ function tarjeta(p) {
   return `<article class="prod${v ? ' vend' : ''}" data-id="${p.id}">
     <div class="ft">${p.fotos[0] ? `<img loading="lazy" src="${esc(fotoUrl(p.fotos[0]))}" alt="${esc(p.marca + ' ' + p.nombre)}">` : ''}
       <div class="tags">${tagsDe(p)}</div>
-      ${v ? '' : `<button class="sel${sel.has(p.id) ? ' on' : ''}" data-sel="${p.id}" aria-label="Seleccionar para enviar">${sel.has(p.id) ? '✓' : '+'}</button>`}</div>
+      ${v || !modoSel ? '' : `<button class="sel${sel.has(p.id) ? ' on' : ''}" data-sel="${p.id}" aria-label="Seleccionar para enviar">${sel.has(p.id) ? '✓' : '+'}</button>`}</div>
     <div class="tx"><div class="mc">${esc(p.marca)}</div><div class="nm">${esc(p.nombre)}</div>
       <div class="pr"><b>${fmt(p.precio)}</b><span>Talla ${esc(p.talla || '—')}</span></div></div>
   </article>`;
@@ -180,6 +183,8 @@ async function compartir(url, titulo, texto) {
 }
 
 function pintarBarra() {
+  $('envvar').classList.toggle('on', modoSel);
+  $('envvar').textContent = modoSel ? '✕ Cancelar selección' : '↗ Enviar varias prendas a un cliente';
   $('barra').classList.toggle('on', sel.size > 0);
   $('barraN').textContent = sel.size === 1 ? '1 prenda seleccionada' : sel.size + ' prendas seleccionadas';
 }
@@ -194,7 +199,7 @@ function pintar() {
       <div class="acc">${disp.length ? `<a class="btn wa" target="_blank" rel="noopener" href="${wa('Hola 7eloop 👋 Me interesan estas prendas:\n' + disp.map(p => `• ${p.marca} ${p.nombre}, talla ${p.talla || '—'}, ${fmt(p.precio)}`).join('\n') + '\n' + location.href)}">Pedir ${disp.length > 1 ? 'todas' : ''} por WhatsApp</a>` : ''}
       <a class="btn l" href="${BASE}">Ver toda la tienda</a></div></section>`;
     $('nuevos').innerHTML = '';
-    for (const el of [$('herow'), document.querySelector('.sec'), $('tabs'), $('cats'), $('gens'), document.querySelector('.filtros')]) el.style.display = 'none';
+    for (const el of [$('envvar'), $('herow'), document.querySelector('.sec'), $('tabs'), $('cats'), $('gens'), document.querySelector('.filtros')]) el.style.display = 'none';
     $('lista').innerHTML = l.map(tarjeta).join('');
     $('vacio').hidden = l.length > 0; $('vacio').textContent = 'Estas prendas ya no están disponibles.';
     return pintarBarra();
@@ -286,7 +291,12 @@ document.querySelector('main').onclick = e => {
     return pintarBarra(); }
   const a = e.target.closest('.prod'); if (a) abrir(a.dataset.id);
 };
-$('barraX').onclick = () => { sel.clear(); pintar(); };
+$('barraX').onclick = () => { sel.clear(); modoSel = false; pintar(); };
+$('envvar').onclick = () => {
+  modoSel = !modoSel; if (!modoSel) sel.clear();
+  if (modoSel) aviso('Toca el + de cada prenda que quieras enviar');
+  pintar();
+};
 $('barraE').onclick = () => {
   const ids = [...sel];
   if (ids.length === 1) return compartir(BASE + '?p=' + ids[0], '7eloop', 'Mira esta prenda en 7eloop');
