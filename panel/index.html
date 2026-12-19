@@ -117,7 +117,7 @@ function pantallaAuth(modo = 'entrar') {
     } catch (er) {
       const m = er.message || '';
       $('err').textContent = /invitaci|Database error saving new user/i.test(m) ? 'El código de invitación no es válido o ya se usó.'
-        : /Invalid login/i.test(m) ? 'Correo o contraseña incorrectos.'
+        : /Invalid login/i.test(m) ? 'Correo o contraseña incorrectos. Si aún no tienes cuenta, toca "Crea tu cuenta" abajo.'
         : /already registered/i.test(m) ? 'Ese correo ya tiene cuenta. Entra con tu contraseña.' : m;
       b.disabled = false;
     }
