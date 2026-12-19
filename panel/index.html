@@ -177,6 +177,7 @@ function itemPrenda(p, admin = false) {
         ${p.publicacion === 'disponible' ? `<button class="btn s" data-a="apartar" data-id="${p.id}">Apartar</button>` : ''}
         ${p.publicacion === 'apartada' ? `<button class="btn s" data-a="liberar" data-id="${p.id}">Liberar</button>` : ''}
         ${['disponible', 'apartada'].includes(p.publicacion) ? `<button class="btn s p" data-a="vender" data-id="${p.id}">Vender</button>` : ''}
+        ${['disponible', 'apartada'].includes(p.publicacion) ? `<button class="btn s" data-a="link" data-id="${p.id}">↗ Link</button>` : ''}
         ${p.publicacion !== 'vendida' ? `<button class="btn s l" data-a="borrar" data-id="${p.id}">Eliminar</button>` : ''}`}
       </div></div></div>`;
 }
@@ -201,6 +202,11 @@ async function accionPrenda(e) {
   try {
     if (a === 'editar') return formPrenda(p);
     if (a === 'vender') return formVenta(p);
+    if (a === 'link') {
+      const url = new URL('../tienda/?p=' + p.id, location.href).href;
+      try { if (navigator.share) await navigator.share({title: '7eloop', text: `${p.marca} ${p.nombre} · ${fmt(p.precio)}`, url}); else { await navigator.clipboard.writeText(url); aviso('Link copiado'); } } catch {}
+      return;
+    }
     if (a === 'borrar') {
       if (!confirm('¿Eliminar esta prenda? No se puede deshacer.')) return;
       const {error} = await db.from('productos').delete().eq('id', p.id); if (error) throw error;
