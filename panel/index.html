@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>7eloop · Panel de vendedores</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0d0b12">
+<link rel="icon" type="image/png" href="../img/favicon.png">
+<link rel="apple-touch-icon" href="../img/isotipo.png">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../lib/estilo.css">
+<style>
+main{padding:16px 0 90px}
+.auth{max-width:420px;margin:40px auto}
+.auth h1{font-size:22px;margin-bottom:4px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(13,11,18,.94);backdrop-filter:blur(12px);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{flex:1;max-width:130px;border:0;background:transparent;color:var(--mut);padding:10px 4px 12px;font-size:12px;font-weight:600;cursor:pointer}
+nav.tabs button b{display:block;font-size:19px;line-height:1.2}
+nav.tabs button.on{color:var(--acc)}
+h2{font-size:20px;margin:6px 0 12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.row{display:flex;gap:10px;align-items:center}
+.row>*{flex:1}
+.it{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);margin-bottom:10px}
+.it img,.it .ph{width:64px;height:80px;border-radius:10px;object-fit:cover;flex:none;background:var(--card2)}
+.it .tx{flex:1;min-width:0}
+.it .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .ac{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+@media(min-width:700px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.kpi .v{font-size:20px;font-weight:700;margin-top:2px}
+.kpi.g .v{color:var(--green)}
+.kpi.b{background:linear-gradient(135deg,#7039C8,#4b2490);border:0}
+.kpi.b .mut{color:#e5dcfa}
+.fotos{display:flex;gap:8px;flex-wrap:wrap}
+.fotos .f{position:relative;width:84px;height:104px;border-radius:10px;overflow:hidden;background:var(--card2)}
+.fotos .f img{width:100%;height:100%;object-fit:cover}
+.fotos .f button{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;border:0;background:#000b;color:#fff;cursor:pointer;line-height:1}
+.fotos .f .por{position:absolute;left:4px;bottom:4px;font-size:10px;background:var(--brand);color:#fff;padding:2px 6px;border-radius:6px}
+.fotos .add{width:84px;height:104px;border:1px dashed var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:28px;color:var(--mut);cursor:pointer}
+.chk{display:flex;gap:10px;align-items:center;margin-top:14px;font-size:15px}
+.chk input{width:22px;height:22px;flex:none;accent-color:var(--brand)}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:18px;width:min(560px,94vw);max-height:90vh;overflow-y:auto}
+dialog::backdrop{background:#000a}
+.sep{height:1px;background:var(--line);margin:16px 0}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl td{padding:8px 4px;border-bottom:1px solid var(--line)}
+.tbl td:last-child{text-align:right;font-weight:600}
+.code{font-family:ui-monospace,monospace;font-size:17px;letter-spacing:.08em;font-weight:700}
+.err{color:var(--red);font-size:14px;margin-top:10px}
+@media(max-width:440px){#quien{display:none}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <img class="logo" src="../img/logo-blanco.png" alt="7eloop">
+  <span class="mut small" id="quien"></span>
+  <div class="sp"></div>
+  <a class="btn s l" href="../tienda/" target="_blank">Ver tienda</a>
+  <button class="btn s l" id="salir" hidden>Salir</button>
+</div></header>
+<main class="wrap" id="app"></main>
+<nav class="tabs" id="nav" hidden></nav>
+<dialog id="dlg"></dialog>
+
+<script src="../lib/supabase.js"></script>
+<script src="../lib/comun.js"></script>
+<script>
+const {db, CATEGORIAS, GENEROS, ESTADOS, fmt, esc, num, etiqueta, fotoUrl, prepararFoto} = SEVEN;
+const $ = id => document.getElementById(id);
+const app = $('app'), dlg = $('dlg');
+let yo = null, perfil = null, vista = 'prendas';
+let prendas = [], costos = {}, ventas = [], gastos = [];
+
+function aviso(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 2400); }
+function falla(e) { console.error(e); aviso('Algo falló: ' + (e?.message || e)); }
+const esAdmin = () => perfil?.rol === 'admin';
+const ESTADO_TXT = {pendiente: 'En revisión', disponible: 'Disponible', apartada: 'Apartada', vendida: 'Vendida', rechazada: 'Rechazada'};
+const inicioMes = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); };
+const fecha = s => new Date(s).toLocaleDateString('es-CO', {day: 'numeric', month: 'short'});
+
+// ───────── Entrar / registrarse ─────────
+function pantallaAuth(modo = 'entrar') {
+  $('nav').hidden = true; $('salir').hidden = true; $('quien').textContent = '';
+  const reg = modo === 'registro';
+  app.innerHTML = `<div class="auth card">
+    <h1>${reg ? 'Crear cuenta de vendedor' : 'Panel de vendedores'}</h1>
+    <p class="mut small">${reg ? 'Necesitas el código de invitación que te dio 7eloop.' : 'Entra para subir y vender tus prendas.'}</p>
+    <form id="f">
+      ${reg ? '<label>Tu nombre o el de tu tienda</label><input name="nombre" required maxlength="40">' : ''}
+      <label>Correo</label><input name="email" type="email" required autocomplete="email">
+      <label>Contraseña</label><input name="pass" type="password" required minlength="8" autocomplete="${reg ? 'new-password' : 'current-password'}">
+      ${reg ? '<label>Código de invitación</label><input name="cod" required style="text-transform:uppercase" autocomplete="off">' : ''}
+      <div class="err" id="err"></div>
+      <button class="btn p" style="width:100%;margin-top:16px">${reg ? 'Crear cuenta' : 'Entrar'}</button>
+    </form>
+    <p class="small mut" style="margin-top:14px;text-align:center">${reg
+      ? '¿Ya tienes cuenta? <a href="#" id="cambio">Entra aquí</a>'
+      : '¿Te invitaron? <a href="#" id="cambio">Crea tu cuenta</a>'}</p></div>`;
+  $('cambio').onclick = e => { e.preventDefault(); pantallaAuth(reg ? 'entrar' : 'registro'); };
+  $('f').onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(e.target), b = e.target.querySelector('button');
+    b.disabled = true; $('err').textContent = '';
+    try {
+      if (reg) {
+        const {error} = await db.auth.signUp({email: f.get('email').trim(), password: f.get('pass'),
+          options: {data: {nombre: f.get('nombre').trim(), invitacion: f.get('cod').trim().toUpperCase()}}});
+        if (error) throw error;
+        const {data} = await db.auth.getSession();
+        if (!data.session) { $('err').style.color = 'var(--green)'; $('err').textContent = 'Cuenta creada. Revisa tu correo para confirmarla y luego entra.'; b.disabled = false; return; }
+      } else {
+        const {error} = await db.auth.signInWithPassword({email: f.get('email').trim(), password: f.get('pass')});
+        if (error) throw error;
+      }
+      await arrancar();
+    } catch (er) {
+      const m = er.message || '';
+      $('err').textContent = /invitaci|Database error saving new user/i.test(m) ? 'El código de invitación no es válido o ya se usó.'
+        : /Invalid login/i.test(m) ? 'Correo o contraseña incorrectos.'
+        : /already registered/i.test(m) ? 'Ese correo ya tiene cuenta. Entra con tu contraseña.' : m;
+      b.disabled = false;
+    }
+  };
+}
+
+async function arrancar() {
+  const {data: {session}} = await db.auth.getSession();
+  if (!session) return pantallaAuth();
+  yo = session.user;
+  const {data: p} = await db.from('perfiles').select('*').eq('id', yo.id).maybeSingle();
+  perfil = p;
+  if (!perfil) { app.innerHTML = '<div class="vacio">Tu cuenta no tiene perfil. Escríbele a 7eloop.</div>'; return; }
+  if (!perfil.activo) { app.innerHTML = '<div class="vacio">Tu cuenta está suspendida. Escríbele a 7eloop.</div>'; $('salir').hidden = false; return; }
+  $('quien').textContent = perfil.nombre + (esAdmin() ? ' · admin' : '');
+  $('salir').hidden = false;
+  const tabs = [['prendas', '👕', 'Prendas'], ['ventas', '💸', 'Ventas'], ['gastos', '🧾', 'Gastos'], ['resumen', '📊', 'Resumen']];
+  if (esAdmin()) tabs.push(['admin', '⚙️', 'Admin']);
+  $('nav').innerHTML = tabs.map(([k, i, t]) => `<button data-v="${k}"><b>${i}</b>${t}</button>`).join('');
+  $('nav').hidden = false;
+  $('nav').onclick = e => { const b = e.target.closest('button'); if (b) { vista = b.dataset.v; pintar(); } };
+  await cargar(); pintar();
+}
+$('salir').onclick = async () => { await db.auth.signOut(); location.reload(); };
+
+async function cargar() {
+  const mine = q => esAdmin() ? q.eq('vendedor_id', yo.id) : q;
+  const [a, b, c, d] = await Promise.all([
+    mine(db.from('productos').select('*')).order('creado', {ascending: false}),
+    mine(db.from('costos').select('producto_id,costo')),
+    mine(db.from('ventas').select('*')).order('fecha', {ascending: false}),
+    mine(db.from('gastos').select('*')).order('fecha', {ascending: false})
+  ]);
+  for (const r of [a, b, c, d]) if (r.error) throw r.error;
+  prendas = a.data; costos = {}; b.data.forEach(x => costos[x.producto_id] = x.costo); ventas = c.data; gastos = d.data;
+}
+
+function pintar() {
+  [...$('nav').children].forEach(b => b.classList.toggle('on', b.dataset.v === vista));
+  ({prendas: vPrendas, ventas: vVentas, gastos: vGastos, resumen: vResumen, admin: vAdmin})[vista]();
+  scrollTo(0, 0);
+}
+
+// ───────── Prendas ─────────
+function itemPrenda(p, admin = false) {
+  const c = costos[p.id];
+  return `<div class="it">
+    ${p.fotos[0] ? `<img src="${esc(fotoUrl(p.fotos[0]))}" alt="">` : '<div class="ph"></div>'}
+    <div class="tx">
+      <div class="nm">${esc(p.marca)} · ${esc(p.nombre)}</div>
+      <div class="small mut">Talla ${esc(p.talla || '—')} · ${fmt(p.precio)}${c != null && !admin ? ' · costo ' + fmt(c) : ''}</div>
+      <div style="margin-top:4px"><span class="tag ${p.publicacion}">${ESTADO_TXT[p.publicacion]}</span></div>
+      <div class="ac">${admin ? `
+        <button class="btn s p" data-a="aprobar" data-id="${p.id}">Aprobar</button>
+        <button class="btn s l" data-a="rechazar" data-id="${p.id}">Rechazar</button>` : `
+        ${p.publicacion !== 'vendida' ? `<button class="btn s" data-a="editar" data-id="${p.id}">Editar</button>` : ''}
+        ${p.publicacion === 'disponible' ? `<button class="btn s" data-a="apartar" data-id="${p.id}">Apartar</button>` : ''}
+        ${p.publicacion === 'apartada' ? `<button class="btn s" data-a="liberar" data-id="${p.id}">Liberar</button>` : ''}
+        ${['disponible', 'apartada'].includes(p.publicacion) ? `<button class="btn s p" data-a="vender" data-id="${p.id}">Vender</button>` : ''}
+        ${p.publicacion !== 'vendida' ? `<button class="btn s l" data-a="borrar" data-id="${p.id}">Eliminar</button>` : ''}`}
+      </div></div></div>`;
+}
+
+function vPrendas() {
+  const stock = prendas.filter(p => p.publicacion !== 'vendida' && p.publicacion !== 'rechazada');
+  const vend = prendas.filter(p => p.publicacion === 'vendida');
+  const rech = prendas.filter(p => p.publicacion === 'rechazada');
+  app.innerHTML = `<h2>Mis prendas <button class="btn p s" id="nueva">+ Subir prenda</button></h2>
+    <p class="small mut" style="margin-bottom:12px">${stock.length} en stock · ${esAdmin() ? 'tus prendas salen publicadas al instante.' : 'cada prenda nueva pasa por revisión de 7eloop antes de salir en la tienda.'}</p>
+    ${stock.map(p => itemPrenda(p)).join('') || '<div class="vacio">Todavía no tienes prendas. Toca <b>+ Subir prenda</b>.</div>'}
+    ${rech.length ? `<h2 style="margin-top:20px">Rechazadas</h2><p class="small mut" style="margin-bottom:10px">Revisa las fotos o los datos y vuelve a subirlas.</p>${rech.map(p => itemPrenda(p)).join('')}` : ''}
+    ${vend.length ? `<h2 style="margin-top:20px">Vendidas</h2>${vend.slice(0, 30).map(p => itemPrenda(p)).join('')}` : ''}`;
+  $('nueva').onclick = () => formPrenda();
+  app.onclick = accionPrenda;
+}
+
+async function accionPrenda(e) {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  const p = prendas.find(x => x.id === b.dataset.id) || pendientes.find(x => x.id === b.dataset.id);
+  const a = b.dataset.a;
+  try {
+    if (a === 'editar') return formPrenda(p);
+    if (a === 'vender') return formVenta(p);
+    if (a === 'borrar') {
+      if (!confirm('¿Eliminar esta prenda? No se puede deshacer.')) return;
+      const {error} = await db.from('productos').delete().eq('id', p.id); if (error) throw error;
+      if (p.fotos.length) await db.storage.from('fotos').remove(p.fotos);
+    }
+    const nuevo = {apartar: 'apartada', liberar: 'disponible', aprobar: 'disponible', rechazar: 'rechazada'}[a];
+    if (nuevo) { const {error} = await db.from('productos').update({publicacion: nuevo}).eq('id', p.id); if (error) throw error; }
+    await cargar(); if (a === 'aprobar' || a === 'rechazar') await vAdmin(); else pintar();
+    aviso({apartar: 'Apartada', liberar: 'Disponible otra vez', aprobar: 'Aprobada: ya está en la tienda', rechazar: 'Rechazada', borrar: 'Eliminada'}[a]);
+  } catch (er) { falla(er); }
+}
+
+function formPrenda(p = null) {
+  let fotos = p ? [...p.fotos] : [];          // rutas ya subidas
+  let nuevas = [];                              // {blob, url}
+  const opt = (l, v) => l.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('');
+  dlg.innerHTML = `<h2>${p ? 'Editar prenda' : 'Subir prenda'} <button class="btn s l" id="x">✕</button></h2>
+    <form id="fp">
+      <label>Fotos (máximo 5, la primera es la portada)</label>
+      <div class="fotos" id="fts"></div>
+      <input type="file" id="file" accept="image/*" multiple hidden>
+      <label>Nombre de la prenda</label><input name="nombre" required maxlength="80" placeholder="Ej: Hoodie gris con logo" value="${esc(p?.nombre)}">
+      <div class="row"><div><label>Marca</label><input name="marca" required maxlength="40" placeholder="Ej: Ralph Lauren" value="${esc(p?.marca)}"></div>
+        <div><label>Talla</label><input name="talla" required maxlength="12" placeholder="M, 32, XL…" value="${esc(p?.talla)}"></div></div>
+      <div class="row"><div><label>Categoría</label><select name="categoria">${opt(CATEGORIAS, p?.categoria || 'buzos')}</select></div>
+        <div><label>Para</label><select name="genero">${opt(GENEROS, p?.genero || 'unisex')}</select></div></div>
+      <label>Estado</label><select name="estado">${opt(ESTADOS.map(x => [x, x]), p?.estado || 'Buen estado')}</select>
+      <label>Medidas (opcional)</label><input name="medidas" maxlength="80" placeholder="Ej: largo 70 cm · pecho 56 cm" value="${esc(p?.medidas)}">
+      <div class="row"><div><label>Precio de venta</label><input name="precio" inputmode="numeric" required placeholder="120000" value="${p ? p.precio : ''}"></div>
+        <div><label>Te costó (privado)</label><input name="costo" inputmode="numeric" placeholder="38000" value="${p && costos[p.id] != null ? costos[p.id] : ''}"></div></div>
+      <p class="small mut" style="margin-top:6px">El costo solo lo ves tú: sirve para calcular tu ganancia.</p>
+      <label class="chk"><input type="checkbox" name="negociable"${p?.negociable ? ' checked' : ''}> Precio negociable (sale el botón "Hacer una oferta")</label>
+      <label class="chk"><input type="checkbox" name="envio_incluido"${p?.envio_incluido ? ' checked' : ''}> Envío incluido (tú pagas el envío)</label>
+      <div class="err" id="err"></div>
+      <button class="btn p" style="width:100%;margin-top:18px" id="guardar">${p ? 'Guardar cambios' : esAdmin() ? 'Publicar' : 'Enviar a revisión'}</button>
+    </form>`;
+  dlg.showModal();
+  $('x').onclick = () => dlg.close();
+  const pintarFotos = () => {
+    const todas = [...fotos.map(f => ({src: fotoUrl(f), f})), ...nuevas.map(n => ({src: n.url, n}))];
+    $('fts').innerHTML = todas.map((t, i) => `<div class="f"><img src="${esc(t.src)}" alt="">${i === 0 ? '<span class="por">Portada</span>' : ''}<button type="button" data-i="${i}">✕</button></div>`).join('')
+      + (todas.length < 5 ? '<div class="add" id="add">+</div>' : '');
+    const add = $('add'); if (add) add.onclick = () => $('file').click();
+    $('fts').querySelectorAll('button').forEach(b => b.onclick = () => {
+      const i = +b.dataset.i; if (i < fotos.length) fotos.splice(i, 1); else nuevas.splice(i - fotos.length, 1); pintarFotos();
+    });
+  };
+  pintarFotos();
+  $('file').onchange = async e => {
+    for (const f of [...e.target.files].slice(0, 5 - fotos.length - nuevas.length)) {
+      try { const blob = await prepararFoto(f); nuevas.push({blob, url: URL.createObjectURL(blob)}); } catch { aviso('Esa foto no se pudo leer'); }
+    }
+    e.target.value = ''; pintarFotos();
+  };
+  $('fp').onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(e.target), b = $('guardar');
+    if (!fotos.length && !nuevas.length) { $('err').textContent = 'Sube al menos una foto.'; return; }
+    const precio = num(f.get('precio')); if (!precio) { $('err').textContent = 'Pon el precio de venta.'; return; }
+    b.disabled = true; b.textContent = 'Guardando…';
+    try {
+      const subidas = [];
+      for (const n of nuevas) {
+        const ruta = `${yo.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+        const {error} = await db.storage.from('fotos').upload(ruta, n.blob, {contentType: 'image/jpeg'});
+        if (error) throw error; subidas.push(ruta);
+      }
+      const quitadas = p ? p.fotos.filter(x => !fotos.includes(x)) : [];
+      const datos = {nombre: f.get('nombre').trim(), marca: f.get('marca').trim(), talla: f.get('talla').trim(),
+        categoria: f.get('categoria'), genero: f.get('genero'), estado: f.get('estado'), medidas: f.get('medidas').trim() || null,
+        precio, negociable: !!f.get('negociable'), envio_incluido: !!f.get('envio_incluido'), fotos: [...fotos, ...subidas]};
+      let id = p?.id;
+      if (p) { const {error} = await db.from('productos').update(datos).eq('id', id); if (error) throw error; }
+      else {
+        if (esAdmin()) datos.publicacion = 'disponible';
+        const {data, error} = await db.from('productos').insert(datos).select('id').single(); if (error) throw error; id = data.id;
+      }
+      const {error: ec} = await db.from('costos').upsert({producto_id: id, costo: num(f.get('costo'))}); if (ec) throw ec;
+      if (quitadas.length) await db.storage.from('fotos').remove(quitadas);
+      dlg.close(); await cargar(); pintar();
+      aviso(p ? 'Cambios guardados' : esAdmin() ? 'Publicada en la tienda' : 'Enviada a revisión');
+    } catch (er) { b.disabled = false; b.textContent = 'Intentar de nuevo'; $('err').textContent = er.message; }
+  };
+}
+
+function formVenta(p) {
+  const c = costos[p.id] || 0;
+  dlg.innerHTML = `<h2>Registrar venta <button class="btn s l" id="x">✕</button></h2>
+    <p class="mut small">${esc(p.marca)} · ${esc(p.nombre)} · talla ${esc(p.talla)}</p>
+    <form id="fv">
+      <label>Precio final (lo que te pagaron por la prenda)</label><input name="precio" inputmode="numeric" required value="${p.precio}">
+      <div class="row"><div><label>Te costó</label><input name="costo" inputmode="numeric" value="${c}"></div>
+        <div><label>Envío que pagaste tú</label><input name="envio" inputmode="numeric" value="0"></div></div>
+      <p class="small mut" style="margin-top:6px">Si el cliente pagó el envío, deja el envío en 0.</p>
+      <label>Otros gastos de esta venta (bolsa, copias…)</label><input name="otros" inputmode="numeric" value="0">
+      <div class="row"><div><label>Cliente (opcional)</label><input name="cn" maxlength="60"></div>
+        <div><label>Celular (opcional)</label><input name="ct" inputmode="tel" maxlength="20"></div></div>
+      <div class="card" style="margin-top:14px" id="gan"></div>
+      <div class="err" id="err"></div>
+      <button class="btn p" style="width:100%;margin-top:16px" id="ok">Marcar como vendida</button>
+    </form>`;
+  dlg.showModal(); $('x').onclick = () => dlg.close();
+  const fv = $('fv');
+  const calc = () => { const f = new FormData(fv); const g = num(f.get('precio')) - num(f.get('costo')) - num(f.get('envio')) - num(f.get('otros'));
+    $('gan').innerHTML = `<span class="mut small">Tu ganancia en esta venta</span><div style="font-size:22px;font-weight:700;color:${g >= 0 ? 'var(--green)' : 'var(--red)'}">${fmt(g)}</div>`; };
+  fv.oninput = calc; calc();
+  fv.onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(fv); $('ok').disabled = true;
+    try {
+      const {error: e1} = await db.from('ventas').insert({producto_id: p.id, descripcion: `${p.marca} · ${p.nombre} · ${p.talla}`,
+        precio_venta: num(f.get('precio')), costo: num(f.get('costo')), envio: num(f.get('envio')), otros_gastos: num(f.get('otros')),
+        cliente_nombre: f.get('cn').trim() || null, cliente_tel: f.get('ct').trim() || null});
+      if (e1) throw e1;
+      const {error: e2} = await db.from('productos').update({publicacion: 'vendida'}).eq('id', p.id); if (e2) throw e2;
+      dlg.close(); await cargar(); pintar(); aviso('¡Venta registrada! 🎉');
+    } catch (er) { $('ok').disabled = false; $('err').textContent = er.message; }
+  };
+}
+
+// ───────── Ventas ─────────
+const gananciaV = v => v.precio_venta - v.costo - v.envio - v.otros_gastos;
+function vVentas() {
+  app.innerHTML = `<h2>Mis ventas</h2>
+    ${ventas.map(v => `<div class="it"><div class="tx">
+      <div class="nm">${esc(v.descripcion)}</div>
+      <div class="small mut">${fecha(v.fecha)}${v.cliente_nombre ? ' · ' + esc(v.cliente_nombre) : ''}${v.cliente_tel ? ' · ' + esc(v.cliente_tel) : ''}</div>
+      <div class="small" style="margin-top:4px">Vendida en <b>${fmt(v.precio_venta)}</b> · ganancia <b style="color:var(--green)">${fmt(gananciaV(v))}</b></div>
+      <div class="ac"><button class="btn s l" data-del="${v.id}">Borrar venta</button></div></div></div>`).join('')
+      || '<div class="vacio">Aún no hay ventas. Cuando vendas una prenda, toca <b>Vender</b> en Prendas.</div>'}`;
+  app.onclick = async e => {
+    const b = e.target.closest('[data-del]'); if (!b) return;
+    const v = ventas.find(x => x.id === b.dataset.del);
+    if (!confirm('¿Borrar esta venta? La prenda vuelve a quedar disponible en la tienda.')) return;
+    try {
+      const {error} = await db.from('ventas').delete().eq('id', v.id); if (error) throw error;
+      if (v.producto_id) await db.from('productos').update({publicacion: 'disponible'}).eq('id', v.producto_id);
+      await cargar(); pintar(); aviso('Venta borrada');
+    } catch (er) { falla(er); }
+  };
+}
+
+// ───────── Gastos ─────────
+function vGastos() {
+  app.innerHTML = `<h2>Otros gastos</h2>
+    <p class="small mut" style="margin-bottom:10px">Gastos del negocio que no son de una prenda: bolsas, transporte, publicidad…</p>
+    <form class="card" id="fg"><div class="row"><div><label>Concepto</label><input name="c" required maxlength="60" placeholder="Bolsas de envío"></div>
+      <div><label>Valor</label><input name="v" inputmode="numeric" required placeholder="15000"></div></div>
+      <button class="btn p" style="width:100%;margin-top:12px">Agregar gasto</button></form>
+    <div style="margin-top:14px">${gastos.map(g => `<div class="it"><div class="tx"><div class="nm">${esc(g.concepto)}</div>
+      <div class="small mut">${fecha(g.fecha)} · ${fmt(g.valor)}</div></div><button class="btn s l" data-del="${g.id}">✕</button></div>`).join('') || '<div class="vacio">Sin gastos registrados.</div>'}</div>`;
+  $('fg').onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(e.target);
+    try { const {error} = await db.from('gastos').insert({concepto: f.get('c').trim(), valor: num(f.get('v'))}); if (error) throw error; await cargar(); pintar(); aviso('Gasto agregado'); } catch (er) { falla(er); }
+  };
+  app.onclick = async e => {
+    const b = e.target.closest('[data-del]'); if (!b || !confirm('¿Borrar este gasto?')) return;
+    try { const {error} = await db.from('gastos').delete().eq('id', b.dataset.del); if (error) throw error; await cargar(); pintar(); } catch (er) { falla(er); }
+  };
+}
+
+// ───────── Resumen ─────────
+function bloqueResumen(vs, gs) {
+  const ing = vs.reduce((s, v) => s + v.precio_venta, 0), cos = vs.reduce((s, v) => s + v.costo, 0);
+  const env = vs.reduce((s, v) => s + v.envio + v.otros_gastos, 0), gas = gs.reduce((s, g) => s + g.valor, 0);
+  const neta = ing - cos - env - gas;
+  return `<div class="kpis">
+    <div class="kpi b"><div class="mut small">Ganancia neta</div><div class="v">${fmt(neta)}</div></div>
+    <div class="kpi"><div class="mut small">Vendiste</div><div class="v">${fmt(ing)}</div><div class="small mut">${vs.length} prenda${vs.length === 1 ? '' : 's'}</div></div>
+    <div class="kpi"><div class="mut small">Costo de las prendas</div><div class="v">${fmt(cos)}</div></div>
+    <div class="kpi"><div class="mut small">Envíos y otros gastos</div><div class="v">${fmt(env + gas)}</div></div></div>`;
+}
+function vResumen() {
+  const ini = inicioMes();
+  const stock = prendas.filter(p => ['disponible', 'apartada', 'pendiente'].includes(p.publicacion));
+  const valCosto = stock.reduce((s, p) => s + (costos[p.id] || 0), 0), valVenta = stock.reduce((s, p) => s + p.precio, 0);
+  const mes = new Date().toLocaleDateString('es-CO', {month: 'long'});
+  app.innerHTML = `<h2>Este mes · ${mes}</h2>${bloqueResumen(ventas.filter(v => new Date(v.fecha) >= ini), gastos.filter(g => new Date(g.fecha) >= ini))}
+    <h2>Tu stock</h2><div class="kpis">
+      <div class="kpi"><div class="mut small">Prendas en stock</div><div class="v">${stock.length}</div></div>
+      <div class="kpi"><div class="mut small">Invertido en stock</div><div class="v">${fmt(valCosto)}</div></div>
+      <div class="kpi g"><div class="mut small">Si lo vendes todo</div><div class="v">${fmt(valVenta)}</div></div>
+      <div class="kpi g"><div class="mut small">Ganancia posible</div><div class="v">${fmt(valVenta - valCosto)}</div></div></div>
+    <h2>Desde el principio</h2>${bloqueResumen(ventas, gastos)}`;
+}
+
+// ───────── Admin ─────────
+let pendientes = [];
+async function vAdmin() {
+  app.innerHTML = '<div class="vacio">Cargando…</div>';
+  const ini = inicioMes().toISOString();
+  const [a, b, c, d] = await Promise.all([
+    db.from('productos').select('*').eq('publicacion', 'pendiente').order('creado'),
+    db.from('invitaciones').select('*').order('creado', {ascending: false}),
+    db.from('perfiles').select('*').order('creado'),
+    db.from('ventas').select('vendedor_id,precio_venta,fecha').gte('fecha', ini)
+  ]);
+  for (const r of [a, b, c, d]) if (r.error) return falla(r.error);
+  pendientes = a.data;
+  const nombres = {}; c.data.forEach(x => nombres[x.id] = x.nombre || 'Sin nombre');
+  const porV = {}; d.data.forEach(v => { porV[v.vendedor_id] = porV[v.vendedor_id] || {n: 0, t: 0}; porV[v.vendedor_id].n++; porV[v.vendedor_id].t += v.precio_venta; });
+  const aliados = Object.entries(porV).filter(([id]) => id !== yo.id);
+  const gmv = aliados.reduce((s, [, x]) => s + x.t, 0);
+  const link = location.origin + location.pathname;
+  app.innerHTML = `
+    <h2>Por revisar <span class="tag">${pendientes.length}</span></h2>
+    ${pendientes.map(p => `<div class="small mut" style="margin:-4px 0 4px">De ${esc(nombres[p.vendedor_id])}</div>` + itemPrenda(p, true)).join('') || '<div class="card mut small">No hay prendas esperando revisión.</div>'}
+    <div class="sep"></div>
+    <h2>Marketplace este mes</h2>
+    <div class="kpis"><div class="kpi b"><div class="mut small">Vendido por aliados</div><div class="v">${fmt(gmv)}</div></div>
+      <div class="kpi"><div class="mut small">Ventas de aliados</div><div class="v">${aliados.reduce((s, [, x]) => s + x.n, 0)}</div></div></div>
+    <table class="tbl">${aliados.map(([id, x]) => `<tr><td>${esc(nombres[id])}</td><td class="mut">${x.n} ventas</td><td>${fmt(x.t)}</td></tr>`).join('') || '<tr><td class="mut">Aún no hay ventas de aliados este mes.</td><td></td></tr>'}</table>
+    <p class="small mut" style="margin-top:8px">Esto es lo que mueve la plataforma, no es plata tuya (beta con 0 % de comisión).</p>
+    <div class="sep"></div>
+    <h2>Invitaciones <button class="btn p s" id="inv">+ Nueva</button></h2>
+    ${b.data.map(i => `<div class="it"><div class="tx"><div class="code">${esc(i.codigo)}</div>
+      <div class="small mut">${esc(i.nota || '')}${i.usada_por ? ' · usada por ' + esc(nombres[i.usada_por] || 'alguien') : ' · sin usar'}</div>
+      ${i.usada_por ? '' : `<div class="ac"><button class="btn s" data-copy="${esc(i.codigo)}">Copiar mensaje</button><button class="btn s l" data-delinv="${esc(i.codigo)}">Borrar</button></div>`}</div></div>`).join('') || '<div class="card mut small">Crea un código para invitar a un vendedor.</div>'}
+    <div class="sep"></div>
+    <h2>Vendedores</h2>
+    ${c.data.map(v => `<div class="it"><div class="tx"><div class="nm">${esc(v.nombre || 'Sin nombre')} ${v.rol === 'admin' ? '<span class="tag">admin</span>' : ''}</div>
+      <div class="small mut">${v.activo ? 'Activo' : 'Suspendido'} · desde ${fecha(v.creado)}</div>
+      ${v.rol === 'admin' ? '' : `<div class="ac"><button class="btn s l" data-act="${v.id}" data-on="${v.activo ? 0 : 1}">${v.activo ? 'Suspender' : 'Reactivar'}</button></div>`}</div></div>`).join('')}`;
+  $('inv').onclick = async () => {
+    const nota = prompt('¿Para quién es esta invitación? (ej: nombre de tu amigo)') ?? '';
+    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let cod = '7E-';
+    crypto.getRandomValues(new Uint8Array(6)).forEach(x => cod += abc[x % abc.length]);
+    const {error} = await db.from('invitaciones').insert({codigo: cod, nota: nota.trim() || null});
+    if (error) return falla(error); vAdmin(); aviso('Invitación creada');
+  };
+  app.onclick = async e => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.a) return accionPrenda(e);
+    if (t.dataset.copy) {
+      const m = `Hola 👋 Te invito a vender en 7eloop (beta). Entra a ${link}, toca "Crea tu cuenta" y usa este código: ${t.dataset.copy}`;
+      try { await navigator.clipboard.writeText(m); aviso('Mensaje copiado: pégalo en WhatsApp'); } catch { prompt('Copia este mensaje:', m); }
+    }
+    if (t.dataset.delinv && confirm('¿Borrar esta invitación?')) { const {error} = await db.from('invitaciones').delete().eq('codigo', t.dataset.delinv); if (error) return falla(error); vAdmin(); }
+    if (t.dataset.act) { const {error} = await db.from('perfiles').update({activo: t.dataset.on === '1'}).eq('id', t.dataset.act); if (error) return falla(error); vAdmin(); }
+  };
+}
+
+arrancar().catch(falla);
+</script>
+</body>
+</html>

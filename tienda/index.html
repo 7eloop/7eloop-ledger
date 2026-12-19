@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>7eloop · Ropa americana original</title>
+<meta name="description" content="Ropa americana original. Marcas reales, de mano en mano. Envíos a todo Colombia.">
+<meta name="theme-color" content="#0d0b12">
+<meta property="og:title" content="7eloop · Ropa americana original">
+<meta property="og:description" content="Marcas reales, de mano en mano. Envíos a todo Colombia.">
+<meta property="og:image" content="../img/isotipo.png">
+<link rel="icon" type="image/png" href="../img/favicon.png">
+<link rel="apple-touch-icon" href="../img/isotipo.png">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../lib/estilo.css">
+<style>
+.hero{padding:28px 0 8px}
+.hero h1{font-size:26px;line-height:1.15;font-weight:700}
+.hero p{margin-top:6px}
+.tabs{display:flex;gap:6px;margin:18px 0 8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;width:max-content}
+.tabs button{border:0;background:transparent;padding:9px 16px;border-radius:10px;font-weight:600;cursor:pointer;color:var(--mut)}
+.tabs button.on{background:var(--brand);color:#fff}
+.filtros{display:flex;gap:8px;margin:6px 0 12px}
+.filtros input{flex:1}
+.filtros select{width:auto;flex:none}
+.prod{cursor:pointer;border-radius:var(--r);overflow:hidden;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column}
+.prod .ft{position:relative;aspect-ratio:4/5;background:var(--card2)}
+.prod .ft img{width:100%;height:100%;object-fit:cover}
+.prod .tags{position:absolute;left:8px;top:8px;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.prod.vend .ft img{filter:grayscale(.6) brightness(.6)}
+.prod .tx{padding:10px 12px 12px}
+.prod .mc{font-size:12px;color:var(--acc);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.prod .nm{font-size:14px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prod .pr{font-weight:700;margin-top:4px;display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.prod .pr span{font-weight:400;font-size:12px;color:var(--mut)}
+#det{position:fixed;inset:0;z-index:50;background:var(--bg);overflow-y:auto;display:none}
+#det.on{display:block}
+#det .bar{position:sticky;top:0;display:flex;justify-content:space-between;padding:10px 12px;z-index:2}
+#det .bar button{background:rgba(0,0,0,.55);border:0;color:#fff;width:42px;height:42px;border-radius:50%;font-size:20px;cursor:pointer}
+.gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-top:-62px;scrollbar-width:none}
+.gal::-webkit-scrollbar{display:none}
+.gal img{flex:none;width:100%;max-width:640px;aspect-ratio:4/5;object-fit:cover;scroll-snap-align:center}
+.dots{display:flex;justify-content:center;gap:6px;margin:10px 0}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--acc)}
+.dinfo{max-width:640px;margin:0 auto;padding:6px 16px 120px}
+.dinfo h2{font-size:22px;line-height:1.2;margin-top:4px}
+.dinfo .precio{font-size:26px;font-weight:700;margin:10px 0}
+.datos{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:14px 0;font-size:14px}
+.datos dt{color:var(--mut)}
+.nota{font-size:13px;color:var(--mut);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:12px}
+.acciones{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%);display:flex;gap:8px;max-width:640px;margin:0 auto}
+.acciones .btn{flex:1;padding:15px}
+footer{border-top:1px solid var(--line);margin-top:40px;padding:24px 0 40px;font-size:13px;color:var(--mut)}
+footer .wrap{display:flex;flex-direction:column;gap:6px}
+@media(min-width:700px){.gal{justify-content:center}.hero h1{font-size:34px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <img class="logo" src="../img/logo-blanco.png" alt="7eloop">
+  <div class="sp"></div>
+  <a class="btn s l" href="#" id="ayuda">¿Cómo comprar?</a>
+</div></header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>Ropa americana original.<br><span style="color:var(--acc)">Marcas reales, de mano en mano.</span></h1>
+    <p class="mut">Piezas únicas · Envíos a todo Colombia · Pide por WhatsApp</p>
+  </section>
+
+  <div class="tabs" id="tabs">
+    <button data-t="disp" class="on">Disponibles</button>
+    <button data-t="vend">Vendidos</button>
+  </div>
+  <div class="chips" id="cats"></div>
+  <div class="chips" id="gens"></div>
+  <div class="filtros">
+    <input id="q" type="search" placeholder="Buscar marca o prenda…" autocomplete="off">
+    <select id="orden" aria-label="Ordenar">
+      <option value="nuevo">Lo más nuevo</option>
+      <option value="menor">Menor precio</option>
+      <option value="mayor">Mayor precio</option>
+    </select>
+  </div>
+  <div class="grid" id="lista"></div>
+  <div class="vacio" id="vacio" hidden></div>
+</main>
+
+<footer><div class="wrap">
+  <b style="color:var(--ink)">7eloop</b>
+  <span>Solo ropa original · Pagos con Nequi y Llaves · Envíos a todo Colombia</span>
+  <span>¿Vendes ropa americana? <a href="../panel/">Entra como vendedor</a> (beta por invitación)</span>
+</div></footer>
+
+<div id="det" aria-modal="true" role="dialog"></div>
+
+<script src="../lib/supabase.js"></script>
+<script src="../lib/comun.js"></script>
+<script>
+const {db, CATEGORIAS, GENEROS, fmt, esc, wa, etiqueta, fotoUrl} = SEVEN;
+let todos = [], vendedores = {}, tab = 'disp', cat = '', gen = '';
+let directo = false;
+const $ = id => document.getElementById(id);
+const DIAS7 = 7 * 864e5;
+const esNuevo = p => p.publicacion === 'disponible' && p.publicado_en && Date.now() - new Date(p.publicado_en) < DIAS7;
+
+function chips(el, lista, actual, set) {
+  el.innerHTML = [['', 'Todo'], ...lista].map(([v, t]) =>
+    `<button class="chip${v === actual ? ' on' : ''}" data-v="${v}">${t}</button>`).join('');
+  el.onclick = e => { const b = e.target.closest('.chip'); if (b) { set(b.dataset.v); pintar(); } };
+}
+
+function tagsDe(p) {
+  const t = [];
+  if (p.publicacion === 'vendida') t.push('<span class="tag vendida">Vendido</span>');
+  else if (p.publicacion === 'apartada') t.push('<span class="tag apartada">Apartada</span>');
+  else if (esNuevo(p)) t.push('<span class="tag nuevo">Nuevo</span>');
+  if (p.envio_incluido && p.publicacion !== 'vendida') t.push('<span class="tag">Envío incluido</span>');
+  return t.join('');
+}
+
+function pintar() {
+  chips($('cats'), CATEGORIAS, cat, v => cat = v);
+  chips($('gens'), GENEROS, gen, v => gen = v);
+  const q = $('q').value.trim().toLowerCase();
+  let l = todos.filter(p => tab === 'vend' ? p.publicacion === 'vendida' : p.publicacion !== 'vendida')
+    .filter(p => !cat || p.categoria === cat)
+    .filter(p => !gen || p.genero === gen || (gen !== 'unisex' && p.genero === 'unisex'))
+    .filter(p => !q || (p.marca + ' ' + p.nombre + ' ' + p.talla).toLowerCase().includes(q));
+  const o = $('orden').value;
+  l.sort((a, b) => o === 'menor' ? a.precio - b.precio : o === 'mayor' ? b.precio - a.precio
+    : new Date(tab === 'vend' ? b.vendido_en : b.publicado_en || b.creado) - new Date(tab === 'vend' ? a.vendido_en : a.publicado_en || a.creado));
+  $('lista').innerHTML = l.map(p => `
+    <article class="prod${p.publicacion === 'vendida' ? ' vend' : ''}" data-id="${p.id}">
+      <div class="ft">${p.fotos[0] ? `<img loading="lazy" src="${esc(fotoUrl(p.fotos[0]))}" alt="${esc(p.marca + ' ' + p.nombre)}">` : ''}
+        <div class="tags">${tagsDe(p)}</div></div>
+      <div class="tx"><div class="mc">${esc(p.marca)}</div><div class="nm">${esc(p.nombre)}</div>
+        <div class="pr">${fmt(p.precio)}<span>Talla ${esc(p.talla || '—')}</span></div></div>
+    </article>`).join('');
+  $('vacio').hidden = l.length > 0;
+  $('vacio').textContent = todos.length ? 'No hay prendas con esos filtros.' : 'Muy pronto, nuevas prendas ✦';
+}
+
+function abrir(id, push = true) {
+  const p = todos.find(x => x.id === id); if (!p) return;
+  if (push) history.pushState({p: id}, '', '?p=' + id);
+  const fotos = p.fotos.length ? p.fotos : [];
+  const vend = vendedores[p.vendedor_id];
+  const link = location.origin + location.pathname + '?p=' + p.id;
+  const titulo = `${p.marca} ${p.nombre}`.trim();
+  const vendida = p.publicacion === 'vendida';
+  $('det').innerHTML = `
+    <div class="bar"><button id="cerrar" aria-label="Cerrar">←</button>
+      <button id="compartir" aria-label="Compartir">↗</button></div>
+    <div class="gal" id="gal">${fotos.map(f => `<img src="${esc(fotoUrl(f))}" alt="${esc(titulo)}">`).join('')}</div>
+    ${fotos.length > 1 ? `<div class="dots" id="dots">${fotos.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div>` : ''}
+    <div class="dinfo">
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${tagsDe(p)}${p.negociable && !vendida ? '<span class="tag">Negociable</span>' : ''}</div>
+      <div class="mc" style="color:var(--acc);font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-top:10px">${esc(p.marca)}</div>
+      <h2>${esc(p.nombre)}</h2>
+      <div class="precio">${fmt(p.precio)}</div>
+      <dl class="datos">
+        <dt>Talla</dt><dd>${esc(p.talla || '—')}</dd>
+        <dt>Estado</dt><dd>${esc(p.estado)}</dd>
+        <dt>Para</dt><dd>${esc(etiqueta(GENEROS, p.genero))}</dd>
+        ${p.medidas ? `<dt>Medidas</dt><dd>${esc(p.medidas)}</dd>` : ''}
+        ${vend ? `<dt>Vendido por</dt><dd>${esc(vend)}</dd>` : ''}
+      </dl>
+      ${vendida ? '<div class="nota">Esta prenda ya se vendió. Mira las <b>disponibles</b>: cada semana llegan piezas nuevas.</div>' : `
+      <div class="nota">${p.envio_incluido
+        ? '<b style="color:var(--ink)">Envío incluido</b> a todo Colombia.' + (p.negociable ? ' Si negocias el precio, el envío se paga aparte.' : '')
+        : '<b style="color:var(--ink)">Envío a todo Colombia:</b> lo pagas tú, con su valor real según tu ciudad. Te lo confirmamos por WhatsApp.'}
+        Si llevas varias prendas, pagas un solo envío. En Medellín puedes recoger gratis.<br><br>
+        Pagos con Nequi y Llaves. Solo vendemos ropa original.</div>`}
+    </div>
+    ${vendida ? '' : `<div class="acciones">
+      ${p.negociable ? '<button class="btn l" id="oferta">Hacer una oferta</button>' : ''}
+      <a class="btn wa" target="_blank" rel="noopener" href="${wa(`Hola 7eloop 👋 Quiero ${p.publicacion === 'apartada' ? 'saber si se libera' : 'comprar'}: ${titulo}, talla ${p.talla || '—'}, de ${fmt(p.precio)}.\n${link}`)}">Pedir por WhatsApp</a>
+    </div>`}`;
+  $('det').classList.add('on'); $('det').scrollTop = 0; document.body.style.overflow = 'hidden';
+  if (!push) directo = true;
+  $('cerrar').onclick = () => { if (directo) { directo = false; history.replaceState(null, '', location.pathname); cerrar(); } else history.back(); };
+  $('compartir').onclick = async () => {
+    try { if (navigator.share) await navigator.share({title: titulo + ' · 7eloop', url: link}); else { await navigator.clipboard.writeText(link); aviso('Enlace copiado'); } } catch {}
+  };
+  const g = $('gal'), d = $('dots');
+  if (g && d) g.onscroll = () => { const i = Math.round(g.scrollLeft / g.clientWidth); [...d.children].forEach((x, j) => x.className = j === i ? 'on' : ''); };
+  const of = $('oferta');
+  if (of) of.onclick = () => {
+    const v = prompt(`¿Cuánto ofreces por ${titulo}? (precio: ${fmt(p.precio)})`);
+    const n = SEVEN.num(v); if (!n) return;
+    window.open(wa(`Hola 7eloop 👋 Quiero hacer una oferta de ${fmt(n)} por: ${titulo}, talla ${p.talla || '—'} (precio ${fmt(p.precio)}).\n${link}`), '_blank');
+  };
+}
+function cerrar() { $('det').classList.remove('on'); document.body.style.overflow = ''; }
+addEventListener('popstate', () => { const id = new URLSearchParams(location.search).get('p'); id ? abrir(id, false) : cerrar(); });
+
+function aviso(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 2200); }
+
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.t; [...$('tabs').children].forEach(x => x.classList.toggle('on', x === b)); pintar(); };
+$('q').oninput = pintar; $('orden').onchange = pintar;
+$('lista').onclick = e => { const a = e.target.closest('.prod'); if (a) abrir(a.dataset.id); };
+$('ayuda').onclick = e => { e.preventDefault(); alert('Cómo comprar en 7eloop:\n\n1. Elige tu prenda y toca "Pedir por WhatsApp".\n2. Te confirmamos disponibilidad y el valor del envío a tu ciudad.\n3. Pagas por Nequi o Llaves.\n4. Te enviamos la prenda y te pasamos la guía.\n\nSi llevas varias prendas, pagas un solo envío.'); };
+
+async function cargar() {
+  const [{data: ps, error}, {data: vs}] = await Promise.all([
+    db.from('productos').select('id,vendedor_id,nombre,marca,categoria,talla,genero,estado,medidas,precio,negociable,envio_incluido,fotos,publicacion,creado,publicado_en,vendido_en')
+      .in('publicacion', ['disponible', 'apartada', 'vendida']).order('creado', {ascending: false}).limit(1000),
+    db.from('vendedores_publico').select('id,nombre')
+  ]);
+  if (error) { $('vacio').hidden = false; $('vacio').textContent = 'No pudimos cargar la tienda. Intenta de nuevo en un momento.'; return; }
+  todos = ps || [];
+  (vs || []).forEach(v => { if (v.nombre) vendedores[v.id] = v.nombre; });
+  pintar();
+  const id = new URLSearchParams(location.search).get('p'); if (id) abrir(id, false);
+}
+cargar();
+</script>
+</body>
+</html>
