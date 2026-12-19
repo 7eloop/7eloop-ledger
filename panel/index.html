@@ -208,7 +208,7 @@ async function importarLedger(lista) {
   for (const [i, lp] of lista.entries()) {
     b.textContent = `Importando ${i + 1} de ${lista.length}…`;
     try {
-      const src = (lp.fotos && lp.fotos.length ? lp.fotos : lp.img ? [lp.img] : []).slice(0, 5);
+      const src = (lp.fotos && lp.fotos.length ? lp.fotos : lp.img ? [lp.img] : []).slice(0, 10);
       const rutas = [];
       for (const f of src) {
         const blob = await (await fetch(f)).blob();
@@ -323,7 +323,7 @@ function formPrenda(p = null) {
   const opt = (l, v) => l.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('');
   dlg.innerHTML = `<h2>${p ? 'Editar prenda' : 'Subir prenda'} <button class="btn s l" id="x">✕</button></h2>
     <form id="fp">
-      <label>Fotos (máximo 5, la primera es la portada)</label>
+      <label>Fotos (máximo 10, la primera es la portada)</label>
       <div class="fotos" id="fts"></div>
       <input type="file" id="file" accept="image/*" multiple hidden>
       <label>Nombre de la prenda</label><input name="nombre" required maxlength="80" placeholder="Ej: Hoodie gris con logo" value="${esc(p?.nombre)}">
@@ -346,7 +346,7 @@ function formPrenda(p = null) {
   const pintarFotos = () => {
     const todas = [...fotos.map(f => ({src: fotoUrl(f), f})), ...nuevas.map(n => ({src: n.url, n}))];
     $('fts').innerHTML = todas.map((t, i) => `<div class="f"><img src="${esc(t.src)}" alt="">${i === 0 ? '<span class="por">Portada</span>' : ''}<button type="button" data-i="${i}">✕</button></div>`).join('')
-      + (todas.length < 5 ? '<div class="add" id="add">+</div>' : '');
+      + (todas.length < 10 ? '<div class="add" id="add">+</div>' : '');
     const add = $('add'); if (add) add.onclick = () => $('file').click();
     $('fts').querySelectorAll('button').forEach(b => b.onclick = () => {
       const i = +b.dataset.i; if (i < fotos.length) fotos.splice(i, 1); else nuevas.splice(i - fotos.length, 1); pintarFotos();
@@ -354,7 +354,7 @@ function formPrenda(p = null) {
   };
   pintarFotos();
   $('file').onchange = async e => {
-    for (const f of [...e.target.files].slice(0, 5 - fotos.length - nuevas.length)) {
+    for (const f of [...e.target.files].slice(0, 10 - fotos.length - nuevas.length)) {
       try { const blob = await prepararFoto(f); nuevas.push({blob, url: URL.createObjectURL(blob)}); } catch { aviso('Esa foto no se pudo leer'); }
     }
     e.target.value = ''; pintarFotos();
