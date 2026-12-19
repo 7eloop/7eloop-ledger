@@ -510,21 +510,11 @@ $('#main').addEventListener('click',async e=>{const t=e.target.closest('button')
   if(t.id==='wipe')confirmar('Se borran todos los movimientos.',async()=>{for(const id of Object.keys(S.movs))await del('movs',id)});
 });
 /* ---------- conexión con la tienda 7eloop: lo vendido aquí sale como vendido allá ---------- */
-let syncFirma='';
 async function syncTienda(){
-  try{
-    if(!window.SEVEN||mode==='db')return;
-    const mapa=JSON.parse(localStorage.getItem('seven.mapa')||'{}'),pids=Object.keys(mapa);if(!pids.length)return;
-    const V=vendidos(),marcadas=new Set(JSON.parse(localStorage.getItem('seven.vendidasLedger')||'[]'));
-    const vender=pids.filter(pid=>V[pid]).map(pid=>mapa[pid]);
-    const volver=pids.filter(pid=>!V[pid]&&S.prods[pid]&&marcadas.has(mapa[pid])).map(pid=>mapa[pid]);
-    const firma=vender.join()+'|'+volver.join();if(firma===syncFirma)return;
-    const db=SEVEN.db,{data:{session}}=await db.auth.getSession();if(!session)return;
-    if(vender.length){const{error}=await db.from('productos').update({publicacion:'vendida'}).in('id',vender).neq('publicacion','vendida');if(error)throw error}
-    if(volver.length){const{error}=await db.from('productos').update({publicacion:'disponible'}).in('id',volver).eq('publicacion','vendida');if(error)throw error}
-    localStorage.setItem('seven.vendidasLedger',JSON.stringify(vender));syncFirma=firma;
-  }catch(e){console.warn('tienda',e)}
+  try{if(!window.SEVEN||mode==='db')return;const r=await SEVEN.sincronizar();
+    if(r&&r.cambios)toast(r.cambios===1?'Tienda actualizada: 1 prenda':'Tienda actualizada: '+r.cambios+' prendas')}catch(e){console.warn('tienda',e)}
 }
+addEventListener('focus',()=>setTimeout(syncTienda,300));
 render();connect();
 }
 </script>

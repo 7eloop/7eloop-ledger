@@ -148,6 +148,8 @@ async function arrancar() {
   $('nav').hidden = false;
   $('nav').onclick = e => { const b = e.target.closest('button'); if (b) { vista = b.dataset.v; pintar(); } };
   await cargar(); pintar();
+  if (await migrarMapa()) { await cargar(); pintar(); }
+  sincronizarTienda(true);
 }
 $('salir').onclick = async () => { await db.auth.signOut(); location.reload(); };
 
@@ -155,12 +157,12 @@ async function cargar() {
   const mine = q => esAdmin() ? q.eq('vendedor_id', yo.id) : q;
   const [a, b, c, d] = await Promise.all([
     mine(db.from('productos').select('*')).order('creado', {ascending: false}),
-    mine(db.from('costos').select('producto_id,costo')),
+    mine(db.from('costos').select('producto_id,costo,notas')),
     mine(db.from('ventas').select('*')).order('fecha', {ascending: false}),
     mine(db.from('gastos').select('*')).order('fecha', {ascending: false})
   ]);
   for (const r of [a, b, c, d]) if (r.error) throw r.error;
-  prendas = a.data; costos = {}; b.data.forEach(x => costos[x.producto_id] = x.costo); ventas = c.data; gastos = d.data;
+  prendas = a.data; costos = {}; ligas = {}; b.data.forEach(x => { costos[x.producto_id] = x.costo; if ((x.notas || '').startsWith('ledger:')) ligas[x.producto_id] = x.notas.slice(7); }); ventas = c.data; gastos = d.data;
 }
 
 function pintar() {
@@ -174,19 +176,53 @@ function pintar() {
 // ───────── Importar de 7eloop Ledger (misma página web, mismo celular) ─────────
 const IMP = 'seven.importados', MAPA = 'seven.mapa';
 const leerJ = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || '') ?? d; } catch { return d; } };
-// Vincula prendas importadas antes de que existiera el mapa (por nombre y marca).
-function completarMapa() {
-  const ya = leerJ(IMP, []), mapa = leerJ(MAPA, {}), d = leerJ('micaja.v1', null);
-  if (!d || !d.prods) return;
-  const usados = new Set(Object.values(mapa)); let cambio = false;
-  for (const lid of ya) {
-    if (mapa[lid] || !d.prods[lid]) continue;
-    const lp = d.prods[lid], n = (lp.n || '').trim().slice(0, 80), m = (lp.b || '').trim().slice(0, 40);
-    const hit = prendas.find(p => !usados.has(p.id) && p.vendedor_id === yo.id && p.nombre === n && p.marca === m);
-    if (hit) { mapa[lid] = hit.id; usados.add(hit.id); cambio = true; }
+let ligas = {};   // producto_id → id de la prenda en la ledger
+const norm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+// Adivina con qué prenda de la ledger va cada prenda de la tienda (marca, costo y palabras del nombre).
+function adivinar(p, libres) {
+  let mejor = null, top = 0;
+  for (const lp of libres) {
+    let pt = 0; const lb = norm(lp.b), pb = norm(p.marca);
+    if (lb && pb && (lb === pb || lb.startsWith(pb) || pb.startsWith(lb))) pt += 3;
+    if (lp.c && costos[p.id] === Math.round(lp.c)) pt += 3;
+    const ws = norm(lp.n).split(' ').filter(w => w.length > 2), pn = norm(p.nombre);
+    pt += ws.filter(w => pn.includes(w)).length;
+    if (pt > top) { top = pt; mejor = lp; }
   }
-  if (cambio) localStorage.setItem(MAPA, JSON.stringify(mapa));
+  return top >= 4 ? mejor : null;
 }
+async function guardarLiga(pid, lid) {
+  const {error} = await db.from('costos').upsert({producto_id: pid, costo: costos[pid] || 0, notas: lid ? 'ledger:' + lid : null}); if (error) throw error;
+  if (lid) ligas[pid] = lid; else delete ligas[pid];
+}
+// Pasa a la base de datos los vínculos viejos que estaban solo en este celular.
+async function migrarMapa() {
+  const mapa = leerJ(MAPA, {}); let n = 0;
+  for (const [lid, pid] of Object.entries(mapa)) if (!ligas[pid] && prendas.some(p => p.id === pid) && !Object.values(ligas).includes(lid)) { try { await guardarLiga(pid, lid); n++; } catch {} }
+  return n;
+}
+function cardVincular() {
+  const d = SEVEN.leerLedger(); if (!d || !d.prods) return '';
+  const usados = new Set(Object.values(ligas));
+  const libres = Object.values(d.prods).filter(lp => lp && lp.f && !usados.has(lp.id));
+  const sin = prendas.filter(p => p.vendedor_id === yo.id && !ligas[p.id] && p.publicacion !== 'rechazada');
+  if (!sin.length || !libres.length) return '';
+  const V = SEVEN.vendidasLedger(d);
+  const opts = sel => '<option value="">— No está en la ledger —</option>' + libres.map(lp => `<option value="${esc(lp.id)}"${sel === lp.id ? ' selected' : ''}>${esc((lp.b ? lp.b + ' · ' : '') + (lp.n || 'Prenda'))}${lp.c ? ' · costo ' + fmt(lp.c) : ''}${V.has(lp.id) ? ' (vendida)' : ''}</option>`).join('');
+  return `<div class="card" id="vinc" style="margin-bottom:12px;border-left:4px solid var(--brand)">
+    <b>Conecta tus prendas con la ledger</b>
+    <p class="small mut" style="margin:4px 0 10px">Dime cuál es cada una. Así, cuando vendas en la ledger, sale vendida en la tienda sola. Ya te dejé escogidas las que reconocí: revisa y guarda.</p>
+    ${sin.map(p => { const g = adivinar(p, libres); return `<div class="row" style="margin-bottom:8px;align-items:center">
+      <div style="flex:0 0 46%" class="small"><b>${esc(p.marca)}</b> · ${esc(p.nombre)}</div>
+      <div><select data-liga="${p.id}">${opts(g?.id)}</select></div></div>`; }).join('')}
+    <button class="btn p" id="guardarLigas" style="width:100%;margin-top:6px">Guardar vínculos</button></div>`;
+}
+async function sincronizarTienda(silencio) {
+  try { const r = await SEVEN.sincronizar(); if (r && r.cambios) { await cargar(); pintar(); aviso(`Tienda actualizada con la ledger: ${r.cambios} ${r.cambios === 1 ? 'prenda' : 'prendas'}`); } else if (!silencio && r) aviso(`Ledger y tienda al día · ${r.vinculadas} prendas conectadas`); }
+  catch (er) { console.warn(er); }
+}
+addEventListener('storage', e => { if (e.key === 'micaja.v1') sincronizarTienda(true); });
+
 function deLedger() {
   try {
     const d = JSON.parse(localStorage.getItem('micaja.v1') || 'null'); if (!d || !d.prods) return [];
@@ -221,7 +257,7 @@ async function importarLedger(lista) {
         categoria: categoriaDe(nombre + ' ' + (lp.nota || '')), genero: 'unisex', estado: 'Buen estado',
         precio: 0, fotos: rutas, publicacion: 'pendiente'}).select('id').single();
       if (error) throw error;
-      if (lp.c) await db.from('costos').upsert({producto_id: data.id, costo: Math.round(lp.c)});
+      await db.from('costos').upsert({producto_id: data.id, costo: Math.round(lp.c || 0), notas: 'ledger:' + lp.id});
       ya.push(lp.id); localStorage.setItem(IMP, JSON.stringify(ya));
       const mapa = leerJ(MAPA, {}); mapa[lp.id] = data.id; localStorage.setItem(MAPA, JSON.stringify(mapa)); ok++;
     } catch (er) { console.error(er); mal++; }
@@ -267,8 +303,16 @@ function vPrendas() {
     ${vend.length ? `<h2 style="margin-top:20px">Vendidas</h2>${vend.slice(0, 30).map(p => itemPrenda(p)).join('')}` : ''}`;
   $('nueva').onclick = () => formPrenda();
   $('envvar').onclick = () => { modoEnv = !modoEnv; envSel.clear(); vPrendas(); barraEnv(); };
-  completarMapa();
   const pend = deLedger();
+  app.querySelector('h2').insertAdjacentHTML('afterend', cardVincular());
+  if ($('guardarLigas')) $('guardarLigas').onclick = async () => {
+    const b = $('guardarLigas'); b.disabled = true; b.textContent = 'Guardando…';
+    const vistos = new Set();
+    try {
+      for (const sel of app.querySelectorAll('[data-liga]')) { const lid = sel.value; if (!lid || vistos.has(lid)) continue; vistos.add(lid); await guardarLiga(sel.dataset.liga, lid); }
+      await sincronizarTienda(false); vPrendas();
+    } catch (er) { falla(er); b.disabled = false; b.textContent = 'Guardar vínculos'; }
+  };
   if (pend.length) {
     app.querySelector('h2').insertAdjacentHTML('afterend', `<div class="card" style="margin-bottom:12px;border-left:4px solid var(--brand)">
       <b>Tienes ${pend.length} ${pend.length === 1 ? 'prenda' : 'prendas'} en tu 7eloop Ledger</b>
