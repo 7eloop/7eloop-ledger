@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>7eloop · Ropa americana original</title>
 <meta name="description" content="Ropa americana original. Marcas reales, de mano en mano. Envíos a todo Colombia.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#7039C8">
 <meta property="og:title" content="7eloop · Ropa americana original">
 <meta property="og:description" content="Marcas reales, de mano en mano. Envíos a todo Colombia.">
 <meta property="og:image" content="../img/isotipo.png">
@@ -14,12 +14,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../lib/estilo.css">
 <style>
-:root{--bg:#f4f3f7;--card:#fff;--card2:#efedf3;--line:#e3e0ea;--ink:#1c1726;--mut:#6f6a7c;--brand:#7039C8;--acc:#7039C8}
 body{background:var(--bg);color:var(--ink)}
-header.top{background:#fff;border-bottom:1px solid var(--line);backdrop-filter:none}
-header.top .logo{filter:none}
-header.top .btn.l{border:1px solid var(--brand);color:var(--brand);background:#fff}
-.hero{margin:16px 0 4px;padding:24px 20px;border-radius:16px;position:relative;overflow:hidden;background:var(--brand);color:#fff}
+.herow{background:var(--brand);color:#fff;overflow:hidden}
+.hero{padding:8px 0 26px;position:relative}
 .hero:after{content:"";position:absolute;right:-20px;bottom:-26px;width:160px;height:160px;background:url(../img/marca-agua.png) center/contain no-repeat;opacity:.12}
 .hero h1{font-size:24px;line-height:1.15;font-weight:600;position:relative;z-index:1}
 .hero p{margin-top:8px;color:#e9e1fb;font-size:14px;position:relative;z-index:1}
@@ -29,15 +26,15 @@ header.top .btn.l{border:1px solid var(--brand);color:var(--brand);background:#f
 .rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:none;margin:0 -16px;padding-left:16px;padding-right:16px}
 .rail::-webkit-scrollbar{display:none}
 .rail .prod{flex:none;width:44%;max-width:240px;scroll-snap-align:start}
-.tabs{display:flex;gap:4px;margin:6px 0 10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:4px;width:max-content}
+.tabs{display:flex;gap:4px;margin:6px 0 10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;width:max-content}
 .tabs button{border:0;background:transparent;padding:8px 16px;border-radius:9px;font-weight:600;cursor:pointer;color:var(--mut)}
 .tabs button.on{background:var(--brand);color:#fff}
-.chip{border:1px solid var(--line);background:#fff;color:var(--ink)}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink)}
 .chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
 .filtros{display:flex;gap:8px;margin:6px 0 14px}
-.filtros input,.filtros select{background:#fff;border:1px solid var(--line);color:var(--ink)}
+.filtros input,.filtros select{background:var(--card);border:1px solid var(--line);color:var(--ink)}
 .filtros input{flex:1}.filtros select{width:auto;flex:none}
-.prod{cursor:pointer;border-radius:14px;overflow:hidden;position:relative;background:#fff;border:1px solid var(--line);display:flex;flex-direction:column;transition:box-shadow .15s}
+.prod{cursor:pointer;border-radius:14px;overflow:hidden;position:relative;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;transition:box-shadow .15s}
 .prod:hover{box-shadow:0 6px 20px #1c172614}
 .prod .ft{position:relative;aspect-ratio:4/5;background:#fff}
 .prod .ft img{width:100%;height:100%;object-fit:cover}
@@ -76,12 +73,12 @@ header.top .btn.l{border:1px solid var(--brand);color:var(--brand);background:#f
 .dinfo .mc{color:var(--brand)!important}
 .dinfo h2{font-size:22px;line-height:1.2;margin-top:4px;font-weight:600}
 .dinfo .precio{font-size:26px;font-weight:700;margin:8px 0 4px;color:var(--brand)}
-.datos{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:14px 0;font-size:14px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}
+.datos{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:14px 0;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
 .datos dt{color:var(--mut)}
-.nota{font-size:13px;color:var(--mut);background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:12px}
+.nota{font-size:13px;color:var(--mut);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:12px}
 .nota b{color:var(--ink)!important}
 .envlink{width:100%;margin-top:4px;background:#fff;border:1px solid var(--brand);color:var(--brand)}
-.acciones{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(#f4f3f700,var(--bg) 30%);display:flex;gap:8px;max-width:640px;margin:0 auto}
+.acciones{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(#fff0,var(--bg) 30%);display:flex;gap:8px;max-width:640px;margin:0 auto}
 .acciones .btn{flex:1;padding:15px}
 .acciones .btn.l{background:#fff;border:1px solid var(--line);color:var(--ink)}
 .toast{background:var(--ink);color:#fff;border:0}
@@ -93,17 +90,19 @@ footer .wrap{display:flex;flex-direction:column;gap:6px}
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <img class="logo" src="../img/logo-morado.png" alt="7eloop">
+  <img class="logo" src="../img/logo-blanco.png" alt="7eloop">
   <div class="sp"></div>
   <a class="btn s l" href="#" id="ayuda">¿Cómo comprar?</a>
 </div></header>
-
-<main class="wrap">
-  <div id="selban"></div>
+<div class="herow" id="herow"><div class="wrap">
   <section class="hero" id="hero">
     <h1>Ropa americana original.<br>Marcas reales, de mano en mano.</h1>
     <p>Piezas únicas · Envíos a todo Colombia · Pide por WhatsApp</p>
   </section>
+</div></div>
+
+<main class="wrap">
+  <div id="selban"></div>
   <div id="nuevos"></div>
   <div class="sec"><h3>La tienda <i>✦</i></h3><span id="cuenta"></span></div>
   <div class="tabs" id="tabs">
@@ -195,7 +194,7 @@ function pintar() {
       <div class="acc">${disp.length ? `<a class="btn wa" target="_blank" rel="noopener" href="${wa('Hola 7eloop 👋 Me interesan estas prendas:\n' + disp.map(p => `• ${p.marca} ${p.nombre}, talla ${p.talla || '—'}, ${fmt(p.precio)}`).join('\n') + '\n' + location.href)}">Pedir ${disp.length > 1 ? 'todas' : ''} por WhatsApp</a>` : ''}
       <a class="btn l" href="${BASE}">Ver toda la tienda</a></div></section>`;
     $('nuevos').innerHTML = '';
-    for (const el of [$('hero'), document.querySelector('.sec'), $('tabs'), $('cats'), $('gens'), document.querySelector('.filtros')]) el.style.display = 'none';
+    for (const el of [$('herow'), document.querySelector('.sec'), $('tabs'), $('cats'), $('gens'), document.querySelector('.filtros')]) el.style.display = 'none';
     $('lista').innerHTML = l.map(tarjeta).join('');
     $('vacio').hidden = l.length > 0; $('vacio').textContent = 'Estas prendas ya no están disponibles.';
     return pintarBarra();
