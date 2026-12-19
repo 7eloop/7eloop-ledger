@@ -162,7 +162,21 @@ function pintar() {
 }
 
 // ───────── Importar de 7eloop Ledger (misma página web, mismo celular) ─────────
-const IMP = 'seven.importados';
+const IMP = 'seven.importados', MAPA = 'seven.mapa';
+const leerJ = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || '') ?? d; } catch { return d; } };
+// Vincula prendas importadas antes de que existiera el mapa (por nombre y marca).
+function completarMapa() {
+  const ya = leerJ(IMP, []), mapa = leerJ(MAPA, {}), d = leerJ('micaja.v1', null);
+  if (!d || !d.prods) return;
+  const usados = new Set(Object.values(mapa)); let cambio = false;
+  for (const lid of ya) {
+    if (mapa[lid] || !d.prods[lid]) continue;
+    const lp = d.prods[lid], n = (lp.n || '').trim().slice(0, 80), m = (lp.b || '').trim().slice(0, 40);
+    const hit = prendas.find(p => !usados.has(p.id) && p.vendedor_id === yo.id && p.nombre === n && p.marca === m);
+    if (hit) { mapa[lid] = hit.id; usados.add(hit.id); cambio = true; }
+  }
+  if (cambio) localStorage.setItem(MAPA, JSON.stringify(mapa));
+}
 function deLedger() {
   try {
     const d = JSON.parse(localStorage.getItem('micaja.v1') || 'null'); if (!d || !d.prods) return [];
@@ -198,7 +212,8 @@ async function importarLedger(lista) {
         precio: 0, fotos: rutas, publicacion: 'pendiente'}).select('id').single();
       if (error) throw error;
       if (lp.c) await db.from('costos').upsert({producto_id: data.id, costo: Math.round(lp.c)});
-      ya.push(lp.id); localStorage.setItem(IMP, JSON.stringify(ya)); ok++;
+      ya.push(lp.id); localStorage.setItem(IMP, JSON.stringify(ya));
+      const mapa = leerJ(MAPA, {}); mapa[lp.id] = data.id; localStorage.setItem(MAPA, JSON.stringify(mapa)); ok++;
     } catch (er) { console.error(er); mal++; }
   }
   await cargar(); pintar();
@@ -236,6 +251,7 @@ function vPrendas() {
     ${rech.length ? `<h2 style="margin-top:20px">Rechazadas</h2><p class="small mut" style="margin-bottom:10px">Revisa las fotos o los datos y vuelve a subirlas.</p>${rech.map(p => itemPrenda(p)).join('')}` : ''}
     ${vend.length ? `<h2 style="margin-top:20px">Vendidas</h2>${vend.slice(0, 30).map(p => itemPrenda(p)).join('')}` : ''}`;
   $('nueva').onclick = () => formPrenda();
+  completarMapa();
   const pend = deLedger();
   if (pend.length) {
     app.querySelector('h2').insertAdjacentHTML('afterend', `<div class="card" style="margin-bottom:12px;border-left:4px solid var(--brand)">

@@ -343,7 +343,7 @@ V.ajustes=()=>{const c=cfg();return `<h2 style="margin-top:0">Reparto de la gana
   <h2>Datos</h2><button class="ghost out" id="wipe">Borrar todos los movimientos</button>`};
 const fRow=f=>`<div class="ed"><input aria-label="Gasto" placeholder="Gasto" value="${esc(f.n||'')}"><input aria-label="Valor" inputmode="numeric" placeholder="Valor" value="${f.v||''}"><button class="ghost" data-delf aria-label="Quitar">✕</button></div>`;
 
-function render(){R0=calc();
+function render(){R0=calc();clearTimeout(render.st);render.st=setTimeout(syncTienda,1200);
   {const V=vendidos(),st=arr('prods').filter(p=>p.f&&!V[p.id]);$('#hStk').textContent=money(st.reduce((t,p)=>t+(p.c||0),0));$('#hN').textContent=st.length+(st.length===1?' prenda':' prendas')}
   $('#hCaja').textContent=money(R0.saldo.libre||0);$('#hBru').textContent=money(R0.mes.gan+R0.mes.ali);
   for(const b of document.querySelectorAll('#nav button'))b.setAttribute('aria-current',b.dataset.v===view);
@@ -509,8 +509,26 @@ $('#main').addEventListener('click',async e=>{const t=e.target.closest('button')
   if(t.id==='resBtn')$('#res').click();
   if(t.id==='wipe')confirmar('Se borran todos los movimientos.',async()=>{for(const id of Object.keys(S.movs))await del('movs',id)});
 });
+/* ---------- conexión con la tienda 7eloop: lo vendido aquí sale como vendido allá ---------- */
+let syncFirma='';
+async function syncTienda(){
+  try{
+    if(!window.SEVEN||mode==='db')return;
+    const mapa=JSON.parse(localStorage.getItem('seven.mapa')||'{}'),pids=Object.keys(mapa);if(!pids.length)return;
+    const V=vendidos(),marcadas=new Set(JSON.parse(localStorage.getItem('seven.vendidasLedger')||'[]'));
+    const vender=pids.filter(pid=>V[pid]).map(pid=>mapa[pid]);
+    const volver=pids.filter(pid=>!V[pid]&&S.prods[pid]&&marcadas.has(mapa[pid])).map(pid=>mapa[pid]);
+    const firma=vender.join()+'|'+volver.join();if(firma===syncFirma)return;
+    const db=SEVEN.db,{data:{session}}=await db.auth.getSession();if(!session)return;
+    if(vender.length){const{error}=await db.from('productos').update({publicacion:'vendida'}).in('id',vender).neq('publicacion','vendida');if(error)throw error}
+    if(volver.length){const{error}=await db.from('productos').update({publicacion:'disponible'}).in('id',volver).eq('publicacion','vendida');if(error)throw error}
+    localStorage.setItem('seven.vendidasLedger',JSON.stringify(vender));syncFirma=firma;
+  }catch(e){console.warn('tienda',e)}
+}
 render();connect();
 }
 </script>
+<script src="lib/supabase.js"></script>
+<script src="lib/comun.js"></script>
 </body>
 </html>
