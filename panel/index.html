@@ -126,7 +126,7 @@ function pantallaAuth(modo = 'entrar') {
 
 async function arrancar() {
   const {data: {session}} = await db.auth.getSession();
-  if (!session) return pantallaAuth();
+  if (!session) return pantallaAuth(/[?&]registro/.test(location.search) ? 'registro' : 'entrar');
   yo = session.user;
   const {data: p} = await db.from('perfiles').select('*').eq('id', yo.id).maybeSingle();
   perfil = p;
