@@ -277,6 +277,13 @@ function vPrendas() {
     $('importar').onclick = () => importarLedger(pend);
   }
   app.onclick = accionPrenda;
+  // Marca las prendas cuya portada es pequeña (p. ej. importadas de la ledger) para que cambies la foto.
+  app.querySelectorAll('.it > img').forEach(im => {
+    const marcar = () => { if (im.naturalWidth && Math.max(im.naturalWidth, im.naturalHeight) < 900 && !im.parentElement.querySelector('.baja')) {
+      const t = im.parentElement.querySelector('.tx > div[style]');
+      if (t) t.insertAdjacentHTML('beforeend', ' <span class="tag baja" style="background:#fde4e4;color:#c62828">Foto en baja calidad · cámbiala</span>'); } };
+    im.complete ? marcar() : im.addEventListener('load', marcar, {once: true});
+  });
 }
 
 function barraEnv() {
@@ -318,12 +325,12 @@ async function accionPrenda(e) {
 }
 
 function formPrenda(p = null) {
-  let fotos = p ? [...p.fotos] : [];          // rutas ya subidas
-  let nuevas = [];                              // {blob, url}
+  // Una sola lista en orden: {f: ruta ya subida} o {blob, url} para fotos nuevas. La primera es la portada.
+  let items = p ? p.fotos.map(f => ({f})) : [];
   const opt = (l, v) => l.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('');
   dlg.innerHTML = `<h2>${p ? 'Editar prenda' : 'Subir prenda'} <button class="btn s l" id="x">✕</button></h2>
     <form id="fp">
-      <label>Fotos (máximo 10, la primera es la portada)</label>
+      <label>Fotos (máximo 10). Toca una foto para volverla portada.</label>
       <div class="fotos" id="fts"></div>
       <input type="file" id="file" accept="image/*" multiple hidden>
       <label>Nombre de la prenda</label><input name="nombre" required maxlength="80" placeholder="Ej: Hoodie gris con logo" value="${esc(p?.nombre)}">
@@ -344,37 +351,41 @@ function formPrenda(p = null) {
   dlg.showModal();
   $('x').onclick = () => dlg.close();
   const pintarFotos = () => {
-    const todas = [...fotos.map(f => ({src: fotoUrl(f), f})), ...nuevas.map(n => ({src: n.url, n}))];
-    $('fts').innerHTML = todas.map((t, i) => `<div class="f"><img src="${esc(t.src)}" alt="">${i === 0 ? '<span class="por">Portada</span>' : ''}<button type="button" data-i="${i}">✕</button></div>`).join('')
-      + (todas.length < 10 ? '<div class="add" id="add">+</div>' : '');
+    $('fts').innerHTML = items.map((t, i) => `<div class="f" data-p="${i}"><img src="${esc(t.f ? fotoUrl(t.f) : t.url)}" alt="">${i === 0 ? '<span class="por">Portada</span>' : ''}<button type="button" data-i="${i}">✕</button></div>`).join('')
+      + (items.length < 10 ? '<div class="add" id="add">+</div>' : '');
+    $('fts').querySelectorAll('[data-p]').forEach(d => d.onclick = e => {
+      if (e.target.closest('button')) return; const i = +d.dataset.p; if (!i) return;
+      items.unshift(items.splice(i, 1)[0]); pintarFotos(); aviso('Portada cambiada');
+    });
     const add = $('add'); if (add) add.onclick = () => $('file').click();
     $('fts').querySelectorAll('button').forEach(b => b.onclick = () => {
-      const i = +b.dataset.i; if (i < fotos.length) fotos.splice(i, 1); else nuevas.splice(i - fotos.length, 1); pintarFotos();
+      items.splice(+b.dataset.i, 1); pintarFotos();
     });
   };
   pintarFotos();
   $('file').onchange = async e => {
-    for (const f of [...e.target.files].slice(0, 10 - fotos.length - nuevas.length)) {
-      try { const blob = await prepararFoto(f); nuevas.push({blob, url: URL.createObjectURL(blob)}); } catch { aviso('Esa foto no se pudo leer'); }
+    for (const f of [...e.target.files].slice(0, 10 - items.length)) {
+      try { const blob = await prepararFoto(f); items.push({blob, url: URL.createObjectURL(blob)}); } catch { aviso('Esa foto no se pudo leer'); }
     }
     e.target.value = ''; pintarFotos();
   };
   $('fp').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target), b = $('guardar');
-    if (!fotos.length && !nuevas.length) { $('err').textContent = 'Sube al menos una foto.'; return; }
+    if (!items.length) { $('err').textContent = 'Sube al menos una foto.'; return; }
     const precio = num(f.get('precio')); if (!precio) { $('err').textContent = 'Pon el precio de venta.'; return; }
     b.disabled = true; b.textContent = 'Guardando…';
     try {
-      const subidas = [];
-      for (const n of nuevas) {
+      const final = [];
+      for (const n of items) {
+        if (n.f) { final.push(n.f); continue; }
         const ruta = `${yo.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
         const {error} = await db.storage.from('fotos').upload(ruta, n.blob, {contentType: 'image/jpeg'});
-        if (error) throw error; subidas.push(ruta);
+        if (error) throw error; n.f = ruta; delete n.blob; final.push(ruta);
       }
-      const quitadas = p ? p.fotos.filter(x => !fotos.includes(x)) : [];
+      const quitadas = p ? p.fotos.filter(x => !final.includes(x)) : [];
       const datos = {nombre: f.get('nombre').trim(), marca: f.get('marca').trim(), talla: f.get('talla').trim(),
         categoria: f.get('categoria'), genero: f.get('genero'), estado: f.get('estado'), medidas: f.get('medidas').trim() || null,
-        precio, negociable: !!f.get('negociable'), envio_incluido: !!f.get('envio_incluido'), fotos: [...fotos, ...subidas]};
+        precio, negociable: !!f.get('negociable'), envio_incluido: !!f.get('envio_incluido'), fotos: final};
       let id = p?.id;
       if (p && esAdmin() && p.publicacion === 'pendiente' && p.vendedor_id === yo.id) datos.publicacion = 'disponible';
       if (p) { const {error} = await db.from('productos').update(datos).eq('id', id); if (error) throw error; }
