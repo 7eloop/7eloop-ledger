@@ -154,7 +154,7 @@ const BASE = location.origin + location.pathname;
 const params = new URLSearchParams(location.search);
 const SOLO = (params.get('s') || '').split(',').filter(Boolean);
 const $ = id => document.getElementById(id);
-const DIAS7 = 7 * 864e5;
+const DIAS7 = 3 * 864e5; // "Recién llegado": publicado en los últimos 3 días
 const esNuevo = p => p.publicacion === 'disponible' && p.publicado_en && Date.now() - new Date(p.publicado_en) < DIAS7;
 
 function chips(el, lista, actual, set) {
