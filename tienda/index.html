@@ -20,22 +20,26 @@ body{background:var(--bg);color:var(--ink)}
 .hero:after{content:"";position:absolute;right:-20px;bottom:-26px;width:160px;height:160px;background:url(../img/marca-agua.png) center/contain no-repeat;opacity:.12}
 .hero h1{font-size:24px;line-height:1.15;font-weight:600;position:relative;z-index:1}
 .hero p{margin-top:8px;color:#e9e1fb;font-size:14px;position:relative;z-index:1}
-.sec{display:flex;align-items:baseline;justify-content:space-between;margin:24px 0 10px}
+.sec{display:flex;align-items:baseline;justify-content:space-between;margin:20px 0 10px}
 .sec h3{font-size:17px;font-weight:600}.sec h3 i{display:none}
 .sec span{font-size:13px;color:var(--mut)}
 .rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:none;margin:0 -16px;padding-left:16px;padding-right:16px}
 .rail::-webkit-scrollbar{display:none}
 .rail .prod{flex:none;width:44%;max-width:240px;scroll-snap-align:start}
-.envvar{width:100%;margin:4px 0 12px;background:#fff;border:1px dashed var(--brand);color:var(--brand)}
-.envvar.on{background:var(--brand);color:#fff;border-style:solid}
+.envvar{flex:none;border:1px solid var(--line);background:#fff;color:var(--brand);font-weight:600;font-size:14px;padding:9px 14px;border-radius:10px;cursor:pointer}
+.envvar.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;flex-wrap:wrap}
+.toolbar .tabs{margin:0}
 .tabs{display:flex;gap:4px;margin:6px 0 10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;width:max-content}
 .tabs button{border:0;background:transparent;padding:8px 16px;border-radius:9px;font-weight:600;cursor:pointer;color:var(--mut)}
 .tabs button.on{background:var(--brand);color:#fff}
 .chip{border:1px solid var(--line);background:var(--card);color:var(--ink)}
 .chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
-.filtros{display:flex;gap:8px;margin:6px 0 14px}
+.filtros{display:flex;gap:8px;margin:0 0 16px;flex-wrap:wrap}
 .filtros input,.filtros select{background:var(--card);border:1px solid var(--line);color:var(--ink)}
-.filtros input{flex:1}.filtros select{width:auto;flex:none}
+.filtros input{flex:1 1 260px;min-width:0}.filtros select{width:auto;flex:1 1 0;min-width:0}
+@media(min-width:700px){.filtros select{flex:none}}
+@media(max-width:699px){.filtros input{flex-basis:100%}.filtros select{font-size:14px;padding-left:10px;padding-right:4px}.envvar{padding:9px 11px}.toolbar .tabs button{padding:8px 13px}}
 .prod{cursor:pointer;border-radius:14px;overflow:hidden;position:relative;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;transition:box-shadow .15s}
 .prod:hover{box-shadow:0 6px 20px #1c172614}
 .prod .ft{position:relative;aspect-ratio:4/5;background:#fff}
@@ -108,17 +112,18 @@ footer .wrap{display:flex;flex-direction:column;gap:6px}
 
 <main class="wrap">
   <div id="selban"></div>
-  <div id="nuevos"></div>
   <div class="sec"><h3>La tienda <i>✦</i></h3><span id="cuenta"></span></div>
-  <button class="btn envvar" id="envvar">↗ Enviar varias prendas a un cliente</button>
-  <div class="tabs" id="tabs">
-    <button data-t="disp" class="on">Disponibles</button>
-    <button data-t="vend">Vendidos</button>
+  <div class="toolbar" id="toolbar">
+    <div class="tabs" id="tabs">
+      <button data-t="disp" class="on">Disponibles</button>
+      <button data-t="vend">Vendidos</button>
+    </div>
+    <button class="envvar" id="envvar">↗ Enviar varias</button>
   </div>
-  <div class="chips" id="cats"></div>
-  <div class="chips" id="gens"></div>
   <div class="filtros">
     <input id="q" type="search" placeholder="Buscar marca o prenda…" autocomplete="off">
+    <select id="cat" aria-label="Tipo de prenda"></select>
+    <select id="gen" aria-label="Para quién"></select>
     <select id="orden" aria-label="Ordenar">
       <option value="nuevo">Lo más nuevo</option>
       <option value="menor">Menor precio</option>
@@ -188,7 +193,7 @@ async function compartir(url, titulo, texto) {
 
 function pintarBarra() {
   $('envvar').classList.toggle('on', modoSel);
-  $('envvar').textContent = modoSel ? '✕ Cancelar selección' : '↗ Enviar varias prendas a un cliente';
+  $('envvar').textContent = modoSel ? '✕ Cancelar' : '↗ Enviar varias';
   $('barra').classList.toggle('on', sel.size > 0);
   $('barraN').textContent = sel.size === 1 ? '1 prenda seleccionada' : sel.size + ' prendas seleccionadas';
 }
@@ -202,19 +207,12 @@ function pintar() {
       <span>${l.length} ${l.length === 1 ? 'prenda escogida' : 'prendas escogidas'} por 7eloop${disp.length < l.length ? ' · algunas ya se vendieron' : ''}</span>
       <div class="acc">${disp.length ? `<a class="btn wa" target="_blank" rel="noopener" href="${wa('Hola 7eloop 👋 Me interesan estas prendas:\n' + disp.map(p => `• ${p.marca} ${p.nombre}, talla ${p.talla || '—'}, ${fmt(p.precio)}`).join('\n') + '\n' + location.href)}">Pedir ${disp.length > 1 ? 'todas' : ''} por WhatsApp</a>` : ''}
       <a class="btn l" href="${BASE}">Ver toda la tienda</a></div></section>`;
-    $('nuevos').innerHTML = '';
-    for (const el of [$('envvar'), $('herow'), document.querySelector('.sec'), $('tabs'), $('cats'), $('gens'), document.querySelector('.filtros')]) el.style.display = 'none';
+    for (const el of [$('herow'), document.querySelector('.sec'), $('toolbar'), document.querySelector('.filtros')]) el.style.display = 'none';
     $('lista').innerHTML = l.map(tarjeta).join('');
     $('vacio').hidden = l.length > 0; $('vacio').textContent = 'Estas prendas ya no están disponibles.';
     return pintarBarra();
   }
-  chips($('cats'), CATEGORIAS, cat, v => cat = v);
-  chips($('gens'), GENEROS, gen, v => gen = v);
-  // Recién llegado: carrusel con lo último publicado
-  const nuevos = todos.filter(p => p.publicacion === 'disponible')
-    .sort((a, b) => new Date(b.publicado_en || b.creado) - new Date(a.publicado_en || a.creado)).slice(0, 8);
-  $('nuevos').innerHTML = nuevos.length >= 2 ? `<div class="sec"><h3>Recién llegado <i>✦</i></h3><span>Desliza →</span></div>
-    <div class="rail">${nuevos.map(tarjeta).join('')}</div>` : '';
+  cat = $('cat').value; gen = $('gen').value;
   const q = $('q').value.trim().toLowerCase();
   let l = todos.filter(p => tab === 'vend' ? p.publicacion === 'vendida' : p.publicacion !== 'vendida')
     .filter(p => !cat || p.categoria === cat)
@@ -287,7 +285,9 @@ addEventListener('popstate', () => { const id = new URLSearchParams(location.sea
 function aviso(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 2200); }
 
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.t; [...$('tabs').children].forEach(x => x.classList.toggle('on', x === b)); pintar(); };
-$('q').oninput = pintar; $('orden').onchange = pintar;
+$('cat').innerHTML = [['', 'Todo tipo'], ...CATEGORIAS].map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+$('gen').innerHTML = [['', 'Todos'], ...GENEROS].map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+$('q').oninput = pintar; $('orden').onchange = pintar; $('cat').onchange = pintar; $('gen').onchange = pintar;
 document.querySelector('main').onclick = e => {
   const b = e.target.closest('[data-sel]');
   if (b) { e.stopPropagation(); const id = b.dataset.sel; sel.has(id) ? sel.delete(id) : sel.add(id);
