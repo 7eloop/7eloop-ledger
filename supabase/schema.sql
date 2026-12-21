@@ -94,7 +94,8 @@ create table if not exists public.productos (
     check (publicacion in ('pendiente','disponible','apartada','vendida','rechazada')),
   creado timestamptz not null default now(),
   publicado_en timestamptz,
-  vendido_en timestamptz
+  vendido_en timestamptz,
+  precio_vendido integer check (precio_vendido >= 0)
 );
 
 -- Reglas: solo el admin aprueba; el vendedor no puede cambiar el dueño.
@@ -238,3 +239,5 @@ create policy fotos_subir on storage.objects for insert to authenticated
 drop policy if exists fotos_borrar on storage.objects;
 create policy fotos_borrar on storage.objects for delete to authenticated
   using (bucket_id = 'fotos' and ((storage.foldername(name))[1] = auth.uid()::text or public.es_admin()));
+
+alter table public.productos add column if not exists precio_vendido integer check (precio_vendido >= 0);

@@ -251,8 +251,8 @@ async function importarVendidas(lista) {
         const {error} = await db.storage.from('fotos').upload(ruta, blob, {contentType: blob.type || 'image/jpeg'}); if (error) throw error; rutas.push(ruta);
       }
       const nombre = v.n.slice(0, 80);
-      const {data, error} = await db.from('productos').insert({nombre, marca: v.b.slice(0, 40), talla: '', categoria: categoriaDe(nombre),
-        genero: 'unisex', estado: 'Buen estado', precio: v.precio, fotos: rutas, publicacion: 'vendida'}).select('id').single();
+      const {data, error} = await SEVEN.sinPV(c => db.from('productos').insert(c).select('id').single(), {nombre, marca: v.b.slice(0, 40), talla: '', categoria: categoriaDe(nombre),
+        genero: 'unisex', estado: 'Buen estado', precio: v.precio, precio_vendido: v.precio || null, fotos: rutas, publicacion: 'vendida'});
       if (error) throw error;
       if (v.fecha) await db.from('productos').update({vendido_en: new Date(v.fecha).toISOString()}).eq('id', data.id);
       await db.from('costos').upsert({producto_id: data.id, costo: Math.round(v.c || 0), notas: 'ledger:' + v.clave});
@@ -520,7 +520,7 @@ function formVenta(p) {
         precio_venta: num(f.get('precio')), costo: num(f.get('costo')), envio: num(f.get('envio')), otros_gastos: num(f.get('otros')),
         cliente_nombre: f.get('cn').trim() || null, cliente_tel: f.get('ct').trim() || null});
       if (e1) throw e1;
-      const {error: e2} = await db.from('productos').update({publicacion: 'vendida'}).eq('id', p.id); if (e2) throw e2;
+      const {error: e2} = await SEVEN.sinPV(c => db.from('productos').update(c).eq('id', p.id), {publicacion: 'vendida', precio_vendido: num(f.get('precio')) || null}); if (e2) throw e2;
       dlg.close(); await cargar(); pintar(); aviso('¡Venta registrada! 🎉');
     } catch (er) { $('ok').disabled = false; $('err').textContent = er.message; }
   };

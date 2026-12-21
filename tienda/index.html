@@ -48,6 +48,9 @@ body{background:var(--bg);color:var(--ink)}
 .prod .pr{margin-top:4px;display:flex;justify-content:space-between;align-items:baseline;gap:6px}
 .prod .pr b{font-size:15px;font-weight:700;color:var(--ink)}
 .prod .pr span{font-size:12px;color:var(--mut)}
+.prod .pv{margin-top:4px;font-size:12px;color:var(--mut)}
+.prod.vend .pr b{color:var(--green)}
+.dinfo .pvd{font-size:14px;color:var(--mut);margin-bottom:4px}
 .tag{background:var(--card2);color:var(--ink)}
 .tag.nuevo{background:var(--brand);color:#fff}
 .tag.vendida{background:var(--ink);color:#fff;border:0}
@@ -171,7 +174,8 @@ function tarjeta(p) {
       <div class="tags">${tagsDe(p)}</div>
       ${v || !modoSel ? '' : `<button class="sel${sel.has(p.id) ? ' on' : ''}" data-sel="${p.id}" aria-label="Seleccionar para enviar">${sel.has(p.id) ? '✓' : '+'}</button>`}</div>
     <div class="tx"><div class="mc">${esc(p.marca)}</div><div class="nm">${esc(p.nombre)}</div>
-      <div class="pr"><b>${fmt(p.precio)}</b><span>Talla ${esc(p.talla || '—')}</span></div></div>
+      ${v && p.precio_vendido ? `<div class="pv">Publicado en ${fmt(p.precio)}</div>` : ''}
+      <div class="pr"><b>${v && p.precio_vendido ? 'Vendido en ' + fmt(p.precio_vendido) : fmt(p.precio)}</b><span>Talla ${esc(p.talla || '—')}</span></div></div>
   </article>`;
 }
 
@@ -243,7 +247,7 @@ function abrir(id, push = true) {
       <div style="display:flex;gap:6px;flex-wrap:wrap">${tagsDe(p)}${p.negociable && !vendida ? '<span class="tag">Negociable</span>' : ''}</div>
       <div class="mc" style="color:var(--acc);font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-top:10px">${esc(p.marca)}</div>
       <h2>${esc(p.nombre)}</h2>
-      <div class="precio">${fmt(p.precio)}</div>
+      ${vendida && p.precio_vendido ? `<div class="precio">Vendido en ${fmt(p.precio_vendido)}</div><div class="pvd">Publicado en ${fmt(p.precio)}</div>` : `<div class="precio">${fmt(p.precio)}</div>`}
       <dl class="datos">
         <dt>Talla</dt><dd>${esc(p.talla || '—')}</dd>
         <dt>Estado</dt><dd>${esc(p.estado)}</dd>
@@ -306,8 +310,9 @@ $('ayuda').onclick = e => { e.preventDefault(); alert('Cómo comprar en 7eloop:\
 
 async function cargar() {
   const [{data: ps, error}, {data: vs}] = await Promise.all([
-    db.from('productos').select('id,vendedor_id,nombre,marca,categoria,talla,genero,estado,medidas,precio,negociable,envio_incluido,fotos,publicacion,creado,publicado_en,vendido_en')
-      .in('publicacion', ['disponible', 'apartada', 'vendida']).order('creado', {ascending: false}).limit(1000),
+    (async () => { const campos = 'id,vendedor_id,nombre,marca,categoria,talla,genero,estado,medidas,precio,negociable,envio_incluido,fotos,publicacion,creado,publicado_en,vendido_en';
+      const q = c => db.from('productos').select(c).in('publicacion', ['disponible', 'apartada', 'vendida']).order('creado', {ascending: false}).limit(1000);
+      const r = await q(campos + ',precio_vendido'); return r.error && /precio_vendido/.test(r.error.message || '') ? q(campos) : r; })(),
     db.from('vendedores_publico').select('id,nombre')
   ]);
   if (error) { $('vacio').hidden = false; $('vacio').textContent = 'No pudimos cargar la tienda. Intenta de nuevo en un momento.'; return; }
