@@ -95,30 +95,59 @@ body{background:var(--bg);color:var(--ink)}
 footer{border-top:1px solid var(--line);margin-top:40px;padding:24px 0 90px;font-size:13px;color:var(--mut);background:#fff}
 footer .wrap{display:flex;flex-direction:column;gap:6px}
 @media(min-width:700px){.gal{justify-content:center}.hero{padding:34px 32px}.hero h1{font-size:32px}.rail .prod{width:220px}}
+
+/* ── Estilo premium minimalista ── */
+.hero{padding:0 0 14px}
+.hero:after{display:none}
+.hero p{margin:0;color:#ffffffcc;font-size:11px;font-weight:500;letter-spacing:.22em;text-transform:uppercase}
+.ayuda{color:#fff;font-size:13px;font-weight:500;text-decoration:none;opacity:.9;letter-spacing:.02em}
+main.wrap{padding-top:22px}
+.toolbar{margin:0 0 16px;flex-wrap:nowrap;border-bottom:1px solid var(--line)}
+.tabs,.toolbar .tabs{background:none;border:0;padding:0;gap:22px;border-radius:0}
+.tabs button,.toolbar .tabs button{padding:0 0 12px;border-radius:0;font-size:14px;font-weight:500;color:var(--mut);letter-spacing:.02em;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button.on{background:none;color:var(--ink);border-bottom-color:var(--brand)}
+.der{display:flex;align-items:center;gap:14px;padding-bottom:12px}
+#cuenta{font-size:12px;color:var(--mut)}
+.envvar,.envvar.on{border:0;background:none;padding:0;font-size:13px;font-weight:500;color:var(--brand);border-radius:0}
+.envvar.on{color:var(--ink);text-decoration:underline}
+.filtros{gap:8px;margin:0 0 22px}
+.filtros input,.filtros select{background:#fff;border:1px solid var(--line);border-radius:999px;font-size:14px;padding:10px 16px;height:42px}
+.filtros select{padding-right:8px;color:var(--ink)}
+.grid{gap:22px 12px}
+@media(min-width:700px){.grid{gap:30px 18px}}
+.prod,.prod:hover{border:0;background:none;border-radius:0;box-shadow:none}
+.prod .ft{border-radius:12px;overflow:hidden;background:#f6f6f8}
+.prod .tx{border-top:0;padding:10px 2px 0}
+.prod .mc{color:var(--ink);font-size:10.5px;letter-spacing:.14em;font-weight:600}
+.prod .nm{font-size:13.5px;color:var(--mut);margin-top:3px}
+.prod .pr{margin-top:6px}
+.prod .pr b{font-size:14.5px;font-weight:600}
+.prod .pr span{font-size:11.5px}
+.prod .tags{left:10px;top:10px}
+.prod .tag{font-size:9.5px;letter-spacing:.12em;padding:4px 8px;border-radius:999px;font-weight:600}
+.prod .tag.nuevo{background:#fff;color:var(--brand)}
+.prod .tag.vendida{background:var(--ink);color:#fff}
+@media(max-width:699px){.filtros select{font-size:13px;padding-left:12px;padding-right:4px}}
 </style>
 </head>
 <body>
 <header class="top"><div class="wrap">
   <img class="logo" src="../img/logo-blanco.png" alt="7eloop">
   <div class="sp"></div>
-  <a class="btn s l" href="#" id="ayuda">¿Cómo comprar?</a>
+  <a class="ayuda" href="#" id="ayuda">Cómo comprar</a>
 </div></header>
 <div class="herow" id="herow"><div class="wrap">
-  <section class="hero" id="hero">
-    <h1>Ropa americana original.<br>Marcas reales, de mano en mano.</h1>
-    <p>Piezas únicas · Envíos a todo Colombia · Pide por WhatsApp</p>
-  </section>
+  <section class="hero" id="hero"><p>Ropa americana · 100% original</p></section>
 </div></div>
 
 <main class="wrap">
   <div id="selban"></div>
-  <div class="sec"><h3>La tienda <i>✦</i></h3><span id="cuenta"></span></div>
   <div class="toolbar" id="toolbar">
     <div class="tabs" id="tabs">
       <button data-t="disp" class="on">Disponibles</button>
       <button data-t="vend">Vendidos</button>
     </div>
-    <button class="envvar" id="envvar">↗ Enviar varias</button>
+    <span class="der"><span id="cuenta"></span><button class="envvar" id="envvar">↗ Enviar varias</button></span>
   </div>
   <div class="filtros">
     <input id="q" type="search" placeholder="Buscar marca o prenda…" autocomplete="off">
@@ -207,7 +236,7 @@ function pintar() {
       <span>${l.length} ${l.length === 1 ? 'prenda escogida' : 'prendas escogidas'} por 7eloop${disp.length < l.length ? ' · algunas ya se vendieron' : ''}</span>
       <div class="acc">${disp.length ? `<a class="btn wa" target="_blank" rel="noopener" href="${wa('Hola 7eloop 👋 Me interesan estas prendas:\n' + disp.map(p => `• ${p.marca} ${p.nombre}, talla ${p.talla || '—'}, ${fmt(p.precio)}`).join('\n') + '\n' + location.href)}">Pedir ${disp.length > 1 ? 'todas' : ''} por WhatsApp</a>` : ''}
       <a class="btn l" href="${BASE}">Ver toda la tienda</a></div></section>`;
-    for (const el of [$('herow'), document.querySelector('.sec'), $('toolbar'), document.querySelector('.filtros')]) el.style.display = 'none';
+    for (const el of [$('herow'), $('toolbar'), document.querySelector('.filtros')]) el.style.display = 'none';
     $('lista').innerHTML = l.map(tarjeta).join('');
     $('vacio').hidden = l.length > 0; $('vacio').textContent = 'Estas prendas ya no están disponibles.';
     return pintarBarra();
