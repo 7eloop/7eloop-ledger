@@ -72,9 +72,9 @@ body{background:var(--bg);color:var(--ink)}
 #det.on{display:block}
 #det .bar{position:sticky;top:0;display:flex;justify-content:space-between;padding:10px 12px;z-index:2}
 #det .bar button{background:#fff;border:1px solid var(--line);color:var(--ink);width:42px;height:42px;border-radius:50%;font-size:20px;cursor:pointer;box-shadow:0 2px 8px #1c172620}
-.gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-top:-62px;scrollbar-width:none;background:#fff}
+.gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-top:0;scrollbar-width:none;background:#fff}
 .gal::-webkit-scrollbar{display:none}
-.gal img{flex:none;width:100%;max-width:640px;aspect-ratio:4/5;object-fit:cover;scroll-snap-align:center}
+.gal img{flex:none;width:100%;max-width:640px;aspect-ratio:4/5;object-fit:contain;padding:4% 6%;background:#fff;scroll-snap-align:center}
 .dots{display:flex;justify-content:center;gap:6px;margin:10px 0}
 .dots i{width:7px;height:7px;border-radius:50%;background:#cfcad9}
 .dots i.on{background:var(--brand)}
