@@ -190,6 +190,7 @@ const sel = new Set();
 const BASE = location.origin + location.pathname;
 const params = new URLSearchParams(location.search);
 const SOLO = (params.get('s') || '').split(',').filter(Boolean);
+const DE = params.get('v') || '';   // ?v=id → solo las prendas de ese vendedor
 const $ = id => document.getElementById(id);
 const DIAS7 = 3 * 864e5; // "Recién llegado": publicado en los últimos 3 días
 const esNuevo = p => p.publicacion === 'disponible' && p.publicado_en && Date.now() - new Date(p.publicado_en) < DIAS7;
@@ -248,9 +249,15 @@ function pintar() {
     $('vacio').hidden = l.length > 0; $('vacio').textContent = 'Estas prendas ya no están disponibles.';
     return pintarBarra();
   }
+  if (DE) {
+    $('herow').style.display = 'none';
+    $('selban').innerHTML = `<section class="selban"><h2>${vendedores[DE] ? 'Tienda de ' + esc(vendedores[DE]) : 'Esta tienda no está disponible'}</h2>
+      <span>Ropa americana 100% original · Envíos a todo Colombia</span>
+      <div class="acc"><a class="btn l" href="${BASE}">Ver toda la tienda 7eloop</a></div></section>`;
+  }
   cat = $('cat').value; gen = $('gen').value;
   const q = $('q').value.trim().toLowerCase();
-  let l = todos.filter(p => tab === 'vend' ? p.publicacion === 'vendida' : p.publicacion !== 'vendida')
+  let l = todos.filter(p => !DE || p.vendedor_id === DE).filter(p => tab === 'vend' ? p.publicacion === 'vendida' : p.publicacion !== 'vendida')
     .filter(p => !cat || p.categoria === cat)
     .filter(p => !gen || p.genero === gen || (gen !== 'unisex' && p.genero === 'unisex'))
     .filter(p => !q || (p.marca + ' ' + p.nombre + ' ' + p.talla).toLowerCase().includes(q));

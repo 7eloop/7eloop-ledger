@@ -58,6 +58,9 @@ dialog::backdrop{background:#1c172680}
 .code{font-family:ui-monospace,monospace;font-size:17px;letter-spacing:.08em;font-weight:700}
 .err{color:var(--red);font-size:14px;margin-top:10px}
 @media(max-width:440px){#quien{display:none}}
+#dueno{padding-top:14px;padding-bottom:0}.dueno{padding:12px 14px}.dueno label{margin:0 0 6px;display:block}
+.dueno.otro{background:var(--brand);border-color:var(--brand)}.dueno.otro label{color:#fff;font-weight:600}
+.lk{border:0;background:none;padding:0;font:inherit;color:var(--brand);font-weight:600;cursor:pointer}
 </style>
 </head>
 <body>
@@ -68,6 +71,7 @@ dialog::backdrop{background:#1c172680}
   <a class="btn s l" href="../tienda/" target="_blank">Ver tienda</a>
   <button class="btn s l" id="salir" hidden>Salir</button>
 </div></header>
+<div class="wrap" id="dueno" hidden></div>
 <main class="wrap" id="app"></main>
 <nav class="tabs" id="nav" hidden></nav>
 <dialog id="dlg"></dialog>
@@ -84,6 +88,28 @@ let prendas = [], costos = {}, ventas = [], gastos = [];
 function aviso(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 2400); }
 function falla(e) { console.error(e); aviso('Algo falló: ' + (e?.message || e)); }
 const esAdmin = () => perfil?.rol === 'admin';
+// El admin puede manejar el inventario de otro vendedor. `dueno` es de quién son las prendas que se ven y se suben.
+let dueno = null, vendedores = [];
+const esMio = () => dueno === yo.id;
+const nomDe = id => vendedores.find(v => v.id === id)?.nombre || 'Sin nombre';
+const linkTienda = id => new URL('../tienda/?v=' + id, location.href).href;
+async function compartirTienda(id) {
+  const url = linkTienda(id);
+  try { if (navigator.share) await navigator.share({title: '7eloop', text: `Tienda de ${id === yo.id ? perfil.nombre : nomDe(id)} en 7eloop`, url}); else { await navigator.clipboard.writeText(url); aviso('Link de la tienda copiado'); } } catch {}
+}
+function barraDueno() {
+  const d = $('dueno'), otros = vendedores.filter(v => v.activo && v.id !== yo.id);
+  d.hidden = !esAdmin() || !otros.length || vista === 'admin'; if (d.hidden) return;
+  d.innerHTML = `<div class="card dueno${esMio() ? '' : ' otro'}"><label for="selDueno">${esMio() ? 'Inventario de' : 'Estás manejando el inventario de'}</label>
+    <select id="selDueno">${[{id: yo.id, nombre: perfil.nombre + ' (tú)'}, ...otros].map(v => `<option value="${v.id}"${v.id === dueno ? ' selected' : ''}>${esc(v.nombre || 'Sin nombre')}</option>`).join('')}</select></div>`;
+  $('selDueno').onchange = e => cambiarDueno(e.target.value);
+}
+async function cambiarDueno(id) {
+  const antes = dueno; dueno = id; modoEnv = false; envSel.clear(); app.innerHTML = '<div class="vacio">Cargando…</div>';
+  try { await cargar(); } catch (er) { dueno = antes; falla(er); }
+  if (vista === 'admin') vista = 'prendas';
+  pintar();
+}
 const ESTADO_TXT = {pendiente: 'En revisión', disponible: 'Disponible', apartada: 'Apartada', vendida: 'Vendida', rechazada: 'Rechazada'};
 const inicioMes = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); };
 const fecha = s => new Date(s).toLocaleDateString('es-CO', {day: 'numeric', month: 'short'});
@@ -147,6 +173,8 @@ async function arrancar() {
   $('nav').innerHTML = tabs.map(([k, i, t]) => `<button data-v="${k}"><b>${i}</b>${t}</button>`).join('');
   $('nav').hidden = false;
   $('nav').onclick = e => { const b = e.target.closest('button'); if (b) { vista = b.dataset.v; pintar(); } };
+  dueno = yo.id;
+  if (esAdmin()) { const {data: vs} = await db.from('perfiles').select('id,nombre,rol,activo').order('creado'); vendedores = vs || []; }
   await cargar(); pintar();
   if (await migrarMapa()) { await cargar(); pintar(); }
   sincronizarTienda(true);
@@ -154,7 +182,7 @@ async function arrancar() {
 $('salir').onclick = async () => { await db.auth.signOut(); location.reload(); };
 
 async function cargar() {
-  const mine = q => esAdmin() ? q.eq('vendedor_id', yo.id) : q;
+  const mine = q => esAdmin() ? q.eq('vendedor_id', dueno) : q;
   const [a, b, c, d] = await Promise.all([
     mine(db.from('productos').select('*')).order('creado', {ascending: false}),
     mine(db.from('costos').select('producto_id,costo,notas')),
@@ -168,6 +196,7 @@ async function cargar() {
 function pintar() {
   if (vista !== 'prendas') { modoEnv = false; envSel.clear(); }
   if (typeof barraEnv === 'function') setTimeout(barraEnv);
+  barraDueno();
   [...$('nav').children].forEach(b => b.classList.toggle('on', b.dataset.v === vista));
   ({prendas: vPrendas, ventas: vVentas, gastos: vGastos, resumen: vResumen, admin: vAdmin})[vista]();
   scrollTo(0, 0);
@@ -202,6 +231,7 @@ async function migrarMapa() {
   return n;
 }
 function cardVincular() {
+  if (!esMio()) return '';
   const d = SEVEN.leerLedger(); if (!d || !d.prods) return '';
   const usados = new Set(Object.values(ligas));
   const libres = Object.values(d.prods).filter(lp => lp && lp.f && !usados.has(lp.id));
@@ -225,6 +255,7 @@ addEventListener('storage', e => { if (e.key === 'micaja.v1') sincronizarTienda(
 
 // Ventas de la ledger que aún no están en la tienda (para mostrarlas como vendidas).
 function vendidasDeLedger() {
+  if (!esMio()) return [];   // la ledger es solo del admin
   const d = SEVEN.leerLedger(); if (!d || !d.movs) return [];
   const ya = new Set([...leerJ(IMP, []), ...Object.values(ligas)]), out = [];
   for (const m of Object.values(d.movs)) {
@@ -263,6 +294,7 @@ async function importarVendidas(lista) {
   aviso(mal ? `Importé ${ok} vendidas. ${mal} no se pudieron, toca Importar otra vez.` : `Listo: ${ok} ventas ya salen como vendidas en la tienda.`);
 }
 function deLedger() {
+  if (!esMio()) return [];
   try {
     const d = JSON.parse(localStorage.getItem('micaja.v1') || 'null'); if (!d || !d.prods) return [];
     const vend = new Set(); for (const m of Object.values(d.movs || {})) if (m.t === 'venta') for (const i of m.items || []) if (i.pid) vend.add(i.pid);
@@ -334,13 +366,14 @@ function vPrendas() {
   const stock = prendas.filter(p => p.publicacion !== 'vendida' && p.publicacion !== 'rechazada');
   const vend = prendas.filter(p => p.publicacion === 'vendida');
   const rech = prendas.filter(p => p.publicacion === 'rechazada');
-  app.innerHTML = `<h2>Mis prendas <span style="display:flex;gap:6px"><button class="btn s l" id="envvar">${modoEnv ? '✕ Cancelar' : '↗ Enviar varias'}</button><button class="btn p s" id="nueva">+ Subir prenda</button></span></h2>
+  app.innerHTML = `<h2>${esMio() ? 'Mis prendas' : 'Prendas de ' + esc(nomDe(dueno))} <span style="display:flex;gap:6px"><button class="btn s l" id="envvar">${modoEnv ? '✕ Cancelar' : '↗ Enviar varias'}</button><button class="btn p s" id="nueva">+ Subir prenda</button></span></h2>
     ${modoEnv ? '<p class="small" style="margin:-4px 0 10px;color:var(--brand)">Toca las prendas que le quieres enviar al cliente.</p>' : ''}
-    <p class="small mut" style="margin-bottom:12px">${stock.length} en stock · ${esAdmin() ? 'tus prendas salen publicadas al instante.' : 'cada prenda nueva pasa por revisión de 7eloop antes de salir en la tienda.'}</p>
+    <p class="small mut" style="margin-bottom:12px">${stock.length} en stock · ${!esMio() ? 'lo que subas aquí sale en la tienda a nombre de ' + esc(nomDe(dueno)) + '.' : esAdmin() ? 'tus prendas salen publicadas al instante.' : 'cada prenda nueva pasa por revisión de 7eloop antes de salir en la tienda.'}${esAdmin() && esMio() ? '' : ` <button class="lk" id="miTienda">↗ Link de ${esMio() ? 'mi' : 'su'} tienda</button>`}</p>
     ${stock.map(p => itemPrenda(p)).join('') || '<div class="vacio">Todavía no tienes prendas. Toca <b>+ Subir prenda</b>.</div>'}
     ${rech.length ? `<h2 style="margin-top:20px">Rechazadas</h2><p class="small mut" style="margin-bottom:10px">Revisa las fotos o los datos y vuelve a subirlas.</p>${rech.map(p => itemPrenda(p)).join('')}` : ''}
     ${vend.length ? `<h2 style="margin-top:20px">Vendidas</h2>${vend.slice(0, 30).map(p => itemPrenda(p)).join('')}` : ''}`;
   $('nueva').onclick = () => formPrenda();
+  if ($('miTienda')) $('miTienda').onclick = () => compartirTienda(dueno);
   $('envvar').onclick = () => { modoEnv = !modoEnv; envSel.clear(); vPrendas(); barraEnv(); };
   const pend = deLedger();
   app.querySelector('h2').insertAdjacentHTML('afterend', cardVincular());
@@ -421,6 +454,7 @@ function formPrenda(p = null) {
   const opt = (l, v) => l.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('');
   dlg.innerHTML = `<h2>${p ? 'Editar prenda' : 'Subir prenda'} <button class="btn s l" id="x">✕</button></h2>
     <form id="fp">
+      ${esAdmin() && vendedores.filter(v => v.activo).length > 1 ? `<label>¿De quién es esta prenda?</label><select name="dueno">${vendedores.filter(v => v.activo || v.id === dueno).map(v => `<option value="${v.id}"${v.id === (p?.vendedor_id || dueno) ? ' selected' : ''}>${esc(v.nombre || 'Sin nombre')}${v.id === yo.id ? ' (tú)' : ''}</option>`).join('')}</select>` : ''}
       <label>Fotos (máximo 10). Toca una foto para volverla portada.</label>
       <div class="fotos" id="fts"></div>
       <input type="file" id="file" accept="image/*" multiple hidden>
@@ -477,17 +511,18 @@ function formPrenda(p = null) {
       const datos = {nombre: f.get('nombre').trim(), marca: f.get('marca').trim(), talla: f.get('talla').trim(),
         categoria: f.get('categoria'), genero: f.get('genero'), estado: f.get('estado'), medidas: f.get('medidas').trim() || null,
         precio, negociable: !!f.get('negociable'), envio_incluido: !!f.get('envio_incluido'), fotos: final};
+      const de = f.get('dueno') || dueno; if (esAdmin()) datos.vendedor_id = de;
       let id = p?.id;
-      if (p && esAdmin() && p.publicacion === 'pendiente' && p.vendedor_id === yo.id) datos.publicacion = 'disponible';
+      if (p && esAdmin() && p.publicacion === 'pendiente') datos.publicacion = 'disponible';
       if (p) { const {error} = await db.from('productos').update(datos).eq('id', id); if (error) throw error; }
       else {
         if (esAdmin()) datos.publicacion = 'disponible';
         const {data, error} = await db.from('productos').insert(datos).select('id').single(); if (error) throw error; id = data.id;
       }
-      const {error: ec} = await db.from('costos').upsert({producto_id: id, costo: num(f.get('costo'))}); if (ec) throw ec;
+      const {error: ec} = await db.from('costos').upsert({producto_id: id, vendedor_id: de, costo: num(f.get('costo'))}); if (ec) throw ec;
       if (quitadas.length) await db.storage.from('fotos').remove(quitadas);
       dlg.close(); await cargar(); pintar();
-      aviso(p ? 'Cambios guardados' : esAdmin() ? 'Publicada en la tienda' : 'Enviada a revisión');
+      aviso(de !== dueno ? 'Guardada en el inventario de ' + nomDe(de) : p ? 'Cambios guardados' : esAdmin() ? 'Publicada en la tienda' : 'Enviada a revisión');
     } catch (er) { b.disabled = false; b.textContent = 'Intentar de nuevo'; $('err').textContent = er.message; }
   };
 }
@@ -516,7 +551,7 @@ function formVenta(p) {
   fv.onsubmit = async e => {
     e.preventDefault(); const f = new FormData(fv); $('ok').disabled = true;
     try {
-      const {error: e1} = await db.from('ventas').insert({producto_id: p.id, descripcion: `${p.marca} · ${p.nombre} · ${p.talla}`,
+      const {error: e1} = await db.from('ventas').insert({producto_id: p.id, vendedor_id: p.vendedor_id, descripcion: `${p.marca} · ${p.nombre} · ${p.talla}`,
         precio_venta: num(f.get('precio')), costo: num(f.get('costo')), envio: num(f.get('envio')), otros_gastos: num(f.get('otros')),
         cliente_nombre: f.get('cn').trim() || null, cliente_tel: f.get('ct').trim() || null});
       if (e1) throw e1;
@@ -529,7 +564,7 @@ function formVenta(p) {
 // ───────── Ventas ─────────
 const gananciaV = v => v.precio_venta - v.costo - v.envio - v.otros_gastos;
 function vVentas() {
-  app.innerHTML = `<h2>Mis ventas</h2>
+  app.innerHTML = `<h2>${esMio() ? 'Mis ventas' : 'Ventas de ' + esc(nomDe(dueno))}</h2>
     ${ventas.map(v => `<div class="it"><div class="tx">
       <div class="nm">${esc(v.descripcion)}</div>
       <div class="small mut">${fecha(v.fecha)}${v.cliente_nombre ? ' · ' + esc(v.cliente_nombre) : ''}${v.cliente_tel ? ' · ' + esc(v.cliente_tel) : ''}</div>
@@ -559,7 +594,7 @@ function vGastos() {
       <div class="small mut">${fecha(g.fecha)} · ${fmt(g.valor)}</div></div><button class="btn s l" data-del="${g.id}">✕</button></div>`).join('') || '<div class="vacio">Sin gastos registrados.</div>'}</div>`;
   $('fg').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target);
-    try { const {error} = await db.from('gastos').insert({concepto: f.get('c').trim(), valor: num(f.get('v'))}); if (error) throw error; await cargar(); pintar(); aviso('Gasto agregado'); } catch (er) { falla(er); }
+    try { const {error} = await db.from('gastos').insert({vendedor_id: dueno, concepto: f.get('c').trim(), valor: num(f.get('v'))}); if (error) throw error; await cargar(); pintar(); aviso('Gasto agregado'); } catch (er) { falla(er); }
   };
   app.onclick = async e => {
     const b = e.target.closest('[data-del]'); if (!b || !confirm('¿Borrar este gasto?')) return;
@@ -604,7 +639,7 @@ async function vAdmin() {
     db.from('ventas').select('vendedor_id,precio_venta,fecha').gte('fecha', ini)
   ]);
   for (const r of [a, b, c, d]) if (r.error) return falla(r.error);
-  pendientes = a.data;
+  pendientes = a.data; vendedores = c.data;
   const nombres = {}; c.data.forEach(x => nombres[x.id] = x.nombre || 'Sin nombre');
   const porV = {}; d.data.forEach(v => { porV[v.vendedor_id] = porV[v.vendedor_id] || {n: 0, t: 0}; porV[v.vendedor_id].n++; porV[v.vendedor_id].t += v.precio_venta; });
   const aliados = Object.entries(porV).filter(([id]) => id !== yo.id);
@@ -628,7 +663,7 @@ async function vAdmin() {
     <h2>Vendedores</h2>
     ${c.data.map(v => `<div class="it"><div class="tx"><div class="nm">${esc(v.nombre || 'Sin nombre')} ${v.rol === 'admin' ? '<span class="tag">admin</span>' : ''}</div>
       <div class="small mut">${v.activo ? 'Activo' : 'Suspendido'} · desde ${fecha(v.creado)}</div>
-      ${v.rol === 'admin' ? '' : `<div class="ac"><button class="btn s l" data-act="${v.id}" data-on="${v.activo ? 0 : 1}">${v.activo ? 'Suspender' : 'Reactivar'}</button></div>`}</div></div>`).join('')}`;
+      ${v.rol === 'admin' ? '' : `<div class="ac">${v.activo ? `<button class="btn s p" data-inv="${v.id}">Manejar inventario</button><button class="btn s" data-tda="${v.id}">↗ Su tienda</button>` : ''}<button class="btn s l" data-act="${v.id}" data-on="${v.activo ? 0 : 1}">${v.activo ? 'Suspender' : 'Reactivar'}</button></div>`}</div></div>`).join('')}`;
   $('inv').onclick = async () => {
     const nota = prompt('¿Para quién es esta invitación? (ej: nombre de tu amigo)') ?? '';
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let cod = '7E-';
@@ -639,6 +674,8 @@ async function vAdmin() {
   app.onclick = async e => {
     const t = e.target.closest('button'); if (!t) return;
     if (t.dataset.a) return accionPrenda(e);
+    if (t.dataset.inv) return cambiarDueno(t.dataset.inv);
+    if (t.dataset.tda) return compartirTienda(t.dataset.tda);
     if (t.dataset.copy) {
       const m = `Hola 👋 Te invito a vender en 7eloop (beta). Entra a ${link}, toca "Crea tu cuenta" y usa este código: ${t.dataset.copy}`;
       try { await navigator.clipboard.writeText(m); aviso('Mensaje copiado: pégalo en WhatsApp'); } catch { prompt('Copia este mensaje:', m); }
