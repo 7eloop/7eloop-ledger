@@ -61,6 +61,8 @@ dialog::backdrop{background:#1c172680}
 #dueno{padding-top:14px;padding-bottom:0}.dueno{padding:12px 14px}.dueno label{margin:0 0 6px;display:block}
 .dueno.otro{background:var(--brand);border-color:var(--brand)}.dueno.otro label{color:#fff;font-weight:600}
 .lk{border:0;background:none;padding:0;font:inherit;color:var(--brand);font-weight:600;cursor:pointer}
+.subir{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.subir .btn{white-space:normal;min-width:0;padding:14px 8px;line-height:1.25}.subir .al{background:#fff;border:2px solid var(--brand);color:var(--brand)}
+.alis{display:grid;gap:8px}.alis .btn{width:100%}
 </style>
 </head>
 <body>
@@ -109,6 +111,50 @@ async function cambiarDueno(id) {
   try { await cargar(); } catch (er) { dueno = antes; falla(er); }
   if (vista === 'admin') vista = 'prendas';
   pintar();
+}
+// Subir una prenda de un aliado: se escoge quién es, o se crea su cuenta ahí mismo.
+function elegirAliado() {
+  const l = vendedores.filter(v => v.activo && v.id !== yo.id);
+  if (!l.length) return formAliado();
+  dlg.innerHTML = `<h2>¿De qué aliado es? <button class="btn s l" id="x">✕</button></h2>
+    <div class="alis">${l.map(v => `<button class="btn" data-al="${v.id}">${esc(v.nombre || 'Sin nombre')}</button>`).join('')}<button class="btn l" id="otroAl">+ Nuevo aliado</button></div>`;
+  if (!dlg.open) dlg.showModal();
+  $('x').onclick = () => dlg.close(); $('otroAl').onclick = formAliado;
+  dlg.querySelectorAll('[data-al]').forEach(b => b.onclick = () => subirDe(b.dataset.al));
+}
+async function subirDe(id) { if (dlg.open) dlg.close(); if (dueno !== id) await cambiarDueno(id); if (dueno === id) formPrenda(); }
+const codigoNuevo = n => { const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return [...crypto.getRandomValues(new Uint8Array(n))].map(x => abc[x % abc.length]).join(''); };
+function formAliado() {
+  dlg.innerHTML = `<h2>Nuevo aliado <button class="btn s l" id="x">✕</button></h2>
+    <p class="small mut">Le creo la cuenta de una vez y puedes subirle prendas ya.</p>
+    <form id="fa"><label>Nombre de su tienda (sale en la página)</label><input name="nombre" required maxlength="40" autocomplete="off">
+      <label>Su correo (con ese va a entrar)</label><input name="email" type="email" required autocomplete="off">
+      <div class="err" id="err"></div><button class="btn p" style="width:100%;margin-top:16px" id="crearAl">Crear aliado</button></form>`;
+  if (!dlg.open) dlg.showModal();
+  $('x').onclick = () => dlg.close();
+  $('fa').onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(e.target), b = $('crearAl'), nombre = f.get('nombre').trim(), email = f.get('email').trim();
+    if (!nombre) return; b.disabled = true; b.textContent = 'Creando…'; $('err').textContent = '';
+    const cod = '7E-' + codigoNuevo(6), clave = codigoNuevo(10);
+    try {
+      const {error: e1} = await db.from('invitaciones').insert({codigo: cod, nota: nombre}); if (e1) throw e1;
+      // Cliente aparte, sin guardar sesión: así tú sigues dentro de tu cuenta de admin.
+      const tmp = supabase.createClient(db.supabaseUrl, db.supabaseKey, {auth: {persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'seven-tmp'}});
+      const {data, error} = await tmp.auth.signUp({email, password: clave, options: {data: {nombre, invitacion: cod}}});
+      if (error || !data.user) { await db.from('invitaciones').delete().eq('codigo', cod); throw error || new Error('No se pudo crear la cuenta'); }
+      const {data: vs, error: e2} = await db.from('perfiles').select('id,nombre,rol,activo').order('creado'); if (e2) throw e2; vendedores = vs;
+      const nuevo = vendedores.find(v => v.id === data.user.id);
+      if (!nuevo) { await db.from('invitaciones').delete().eq('codigo', cod).is('usada_por', null); throw new Error('Ese correo ya tiene cuenta. Usa otro.'); }
+      const msg = `Hola 👋 Ya tienes tu tienda en 7eloop.\n\nEntra aquí: ${location.origin + location.pathname}\nCorreo: ${email}\nContraseña: ${clave}\n\nTu página: ${linkTienda(nuevo.id)}`;
+      dlg.innerHTML = `<h2>¡Listo! ✦</h2><p>La cuenta de <b>${esc(nombre)}</b> ya está creada.</p>
+        <div class="card small" style="white-space:pre-wrap;word-break:break-word;margin:12px 0">${esc(msg)}</div>
+        <p class="small" style="color:var(--red)">Copia este mensaje ahora: la contraseña no se vuelve a mostrar.</p>
+        <div class="alis" style="margin-top:12px"><button class="btn" id="copAl">Copiar mensaje para él</button><button class="btn p" id="subAl">Subir su primera prenda</button></div>`;
+      $('copAl').onclick = async () => { try { await navigator.clipboard.writeText(msg); aviso('Mensaje copiado'); } catch { prompt('Copia este mensaje:', msg); } };
+      $('subAl').onclick = () => subirDe(nuevo.id);
+      barraDueno();
+    } catch (er) { const m = er.message || ''; $('err').textContent = /already registered/i.test(m) ? 'Ese correo ya tiene cuenta. Usa otro.' : /invalid/i.test(m) && /email/i.test(m) ? 'Ese correo no es válido. Revísalo.' : m; b.disabled = false; b.textContent = 'Crear aliado'; }
+  };
 }
 const ESTADO_TXT = {pendiente: 'En revisión', disponible: 'Disponible', apartada: 'Apartada', vendida: 'Vendida', rechazada: 'Rechazada'};
 const inicioMes = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); };
@@ -366,13 +412,15 @@ function vPrendas() {
   const stock = prendas.filter(p => p.publicacion !== 'vendida' && p.publicacion !== 'rechazada');
   const vend = prendas.filter(p => p.publicacion === 'vendida');
   const rech = prendas.filter(p => p.publicacion === 'rechazada');
-  app.innerHTML = `<h2>${esMio() ? 'Mis prendas' : 'Prendas de ' + esc(nomDe(dueno))} <span style="display:flex;gap:6px"><button class="btn s l" id="envvar">${modoEnv ? '✕ Cancelar' : '↗ Enviar varias'}</button><button class="btn p s" id="nueva">+ Subir prenda</button></span></h2>
+  app.innerHTML = `${esAdmin() ? '<div class="subir"><button class="btn p" id="nueva">+ Subir prenda de mi stock</button><button class="btn al" id="nuevaAl">+ Subir prenda de aliado</button></div>' : ''}
+    <h2>${esMio() ? 'Mis prendas' : 'Prendas de ' + esc(nomDe(dueno))} <span style="display:flex;gap:6px"><button class="btn s l" id="envvar">${modoEnv ? '✕ Cancelar' : '↗ Enviar varias'}</button>${esAdmin() ? '' : '<button class="btn p s" id="nueva">+ Subir prenda</button>'}</span></h2>
     ${modoEnv ? '<p class="small" style="margin:-4px 0 10px;color:var(--brand)">Toca las prendas que le quieres enviar al cliente.</p>' : ''}
     <p class="small mut" style="margin-bottom:12px">${stock.length} en stock · ${!esMio() ? 'lo que subas aquí sale en la tienda a nombre de ' + esc(nomDe(dueno)) + '.' : esAdmin() ? 'tus prendas salen publicadas al instante.' : 'cada prenda nueva pasa por revisión de 7eloop antes de salir en la tienda.'}${esAdmin() && esMio() ? '' : ` <button class="lk" id="miTienda">↗ Link de ${esMio() ? 'mi' : 'su'} tienda</button>`}</p>
-    ${stock.map(p => itemPrenda(p)).join('') || '<div class="vacio">Todavía no tienes prendas. Toca <b>+ Subir prenda</b>.</div>'}
+    ${stock.map(p => itemPrenda(p)).join('') || `<div class="vacio">${esMio() ? 'Todavía no tienes prendas' : 'Todavía no hay prendas de este aliado'}. Toca <b>${!esAdmin() ? '+ Subir prenda' : esMio() ? '+ Subir prenda de mi stock' : '+ Subir prenda de aliado'}</b>.</div>`}
     ${rech.length ? `<h2 style="margin-top:20px">Rechazadas</h2><p class="small mut" style="margin-bottom:10px">Revisa las fotos o los datos y vuelve a subirlas.</p>${rech.map(p => itemPrenda(p)).join('')}` : ''}
     ${vend.length ? `<h2 style="margin-top:20px">Vendidas</h2>${vend.slice(0, 30).map(p => itemPrenda(p)).join('')}` : ''}`;
-  $('nueva').onclick = () => formPrenda();
+  $('nueva').onclick = async () => { if (esAdmin() && !esMio()) await cambiarDueno(yo.id); formPrenda(); };
+  if ($('nuevaAl')) $('nuevaAl').onclick = elegirAliado;
   if ($('miTienda')) $('miTienda').onclick = () => compartirTienda(dueno);
   $('envvar').onclick = () => { modoEnv = !modoEnv; envSel.clear(); vPrendas(); barraEnv(); };
   const pend = deLedger();
