@@ -93,7 +93,10 @@ const esAdmin = () => perfil?.rol === 'admin';
 // El admin puede manejar el inventario de otro vendedor. `dueno` es de quién son las prendas que se ven y se suben.
 let dueno = null, vendedores = [];
 const esMio = () => dueno === yo.id;
-const nomDe = id => vendedores.find(v => v.id === id)?.nombre || 'Sin nombre';
+// 'pend' = prendas de un aliado que aún no tiene cuenta. Van a nombre del admin, marcadas en costos.notas, y luego se le pasan.
+const PEND = 'pend', MARCA = 'aliado:pend', esPend = () => dueno === PEND, idReal = id => id === PEND ? yo.id : id;
+let nPend = 0;
+const nomDe = id => id === PEND ? 'tu aliado' : vendedores.find(v => v.id === id)?.nombre || 'Sin nombre';
 const linkTienda = id => new URL('../tienda/?v=' + id, location.href).href;
 async function compartirTienda(id) {
   const url = linkTienda(id);
@@ -101,6 +104,7 @@ async function compartirTienda(id) {
 }
 function barraDueno() {
   const d = $('dueno'), otros = vendedores.filter(v => v.activo && v.id !== yo.id);
+  if (nPend || esPend()) otros.push({id: PEND, nombre: 'Aliado sin cuenta todavía'});
   d.hidden = !esAdmin() || !otros.length || vista === 'admin'; if (d.hidden) return;
   d.innerHTML = `<div class="card dueno${esMio() ? '' : ' otro'}"><label for="selDueno">${esMio() ? 'Inventario de' : 'Estás manejando el inventario de'}</label>
     <select id="selDueno">${[{id: yo.id, nombre: perfil.nombre + ' (tú)'}, ...otros].map(v => `<option value="${v.id}"${v.id === dueno ? ' selected' : ''}>${esc(v.nombre || 'Sin nombre')}</option>`).join('')}</select></div>`;
@@ -115,14 +119,23 @@ async function cambiarDueno(id) {
 // Subir una prenda de un aliado: se escoge quién es, o se crea su cuenta ahí mismo.
 function elegirAliado() {
   const l = vendedores.filter(v => v.activo && v.id !== yo.id);
-  if (!l.length) return formAliado();
   dlg.innerHTML = `<h2>¿De qué aliado es? <button class="btn s l" id="x">✕</button></h2>
-    <div class="alis">${l.map(v => `<button class="btn" data-al="${v.id}">${esc(v.nombre || 'Sin nombre')}</button>`).join('')}<button class="btn l" id="otroAl">+ Nuevo aliado</button></div>`;
+    <div class="alis">${l.map(v => `<button class="btn" data-al="${v.id}">${esc(v.nombre || 'Sin nombre')}</button>`).join('')}<button class="btn p" id="pendAl">${nPend ? 'Aliado sin cuenta todavía (' + nPend + ')' : 'Subir ya, después creo su cuenta'}</button><button class="btn l" id="otroAl">+ Crear la cuenta de un aliado</button></div>`;
   if (!dlg.open) dlg.showModal();
-  $('x').onclick = () => dlg.close(); $('otroAl').onclick = formAliado;
+  $('x').onclick = () => dlg.close(); $('otroAl').onclick = formAliado; $('pendAl').onclick = () => subirDe(PEND);
   dlg.querySelectorAll('[data-al]').forEach(b => b.onclick = () => subirDe(b.dataset.al));
 }
 async function subirDe(id) { if (dlg.open) dlg.close(); if (dueno !== id) await cambiarDueno(id); if (dueno === id) formPrenda(); }
+// Pasa a la cuenta nueva las prendas (con costo y ventas) que se subieron antes de que existiera.
+async function pasarPendientes(id, nombre) {
+  const {data, error} = await db.from('costos').select('producto_id').eq('notas', MARCA); if (error) throw error;
+  const ids = data.map(x => x.producto_id); if (!ids.length) return 0;
+  if (!confirm(`¿Las ${ids.length} prendas que subiste sin cuenta son de ${nombre}?`)) return 0;
+  for (const [t, c, cambio] of [['productos', 'id', {vendedor_id: id}], ['ventas', 'producto_id', {vendedor_id: id}], ['costos', 'producto_id', {vendedor_id: id, notas: null}]]) {
+    const {error: e} = await db.from(t).update(cambio).in(c, ids); if (e) throw e;
+  }
+  nPend = 0; return ids.length;
+}
 const codigoNuevo = n => { const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return [...crypto.getRandomValues(new Uint8Array(n))].map(x => abc[x % abc.length]).join(''); };
 function formAliado() {
   dlg.innerHTML = `<h2>Nuevo aliado <button class="btn s l" id="x">✕</button></h2>
@@ -145,13 +158,15 @@ function formAliado() {
       const {data: vs, error: e2} = await db.from('perfiles').select('id,nombre,rol,activo').order('creado'); if (e2) throw e2; vendedores = vs;
       const nuevo = vendedores.find(v => v.id === data.user.id);
       if (!nuevo) { await db.from('invitaciones').delete().eq('codigo', cod).is('usada_por', null); throw new Error('Ese correo ya tiene cuenta. Usa otro.'); }
+      let pasadas = 0, malPaso = ''; try { pasadas = await pasarPendientes(nuevo.id, nombre); } catch (er) { console.error(er); malPaso = er.message; }
       const msg = `Hola 👋 Ya tienes tu tienda en 7eloop.\n\nEntra aquí: ${location.origin + location.pathname}\nCorreo: ${email}\nContraseña: ${clave}\n\nTu página: ${linkTienda(nuevo.id)}`;
-      dlg.innerHTML = `<h2>¡Listo! ✦</h2><p>La cuenta de <b>${esc(nombre)}</b> ya está creada.</p>
+      dlg.innerHTML = `<h2>¡Listo! ✦</h2><p>La cuenta de <b>${esc(nombre)}</b> ya está creada.${pasadas ? ` Le pasé ${pasadas} ${pasadas === 1 ? 'prenda' : 'prendas'}.` : ''}</p>${malPaso ? `<p class="err">No pude pasarle todas las prendas: ${esc(malPaso)}</p>` : ''}
         <div class="card small" style="white-space:pre-wrap;word-break:break-word;margin:12px 0">${esc(msg)}</div>
         <p class="small" style="color:var(--red)">Copia este mensaje ahora: la contraseña no se vuelve a mostrar.</p>
-        <div class="alis" style="margin-top:12px"><button class="btn" id="copAl">Copiar mensaje para él</button><button class="btn p" id="subAl">Subir su primera prenda</button></div>`;
+        <div class="alis" style="margin-top:12px"><button class="btn" id="copAl">Copiar mensaje para él</button><button class="btn p" id="subAl">${pasadas ? 'Ver sus prendas' : 'Subir su primera prenda'}</button></div>`;
       $('copAl').onclick = async () => { try { await navigator.clipboard.writeText(msg); aviso('Mensaje copiado'); } catch { prompt('Copia este mensaje:', msg); } };
-      $('subAl').onclick = () => subirDe(nuevo.id);
+      $('subAl').onclick = async () => { if (!pasadas) return subirDe(nuevo.id); dlg.close(); vista = 'prendas'; await cambiarDueno(nuevo.id); };
+      if (pasadas) { if (esPend()) dueno = nuevo.id; await cargar(); if (vista !== 'admin') pintar(); }
       barraDueno();
     } catch (er) { const m = er.message || ''; $('err').textContent = /already registered/i.test(m) ? 'Ese correo ya tiene cuenta. Usa otro.' : /invalid/i.test(m) && /email/i.test(m) ? 'Ese correo no es válido. Revísalo.' : m; b.disabled = false; b.textContent = 'Crear aliado'; }
   };
@@ -228,7 +243,7 @@ async function arrancar() {
 $('salir').onclick = async () => { await db.auth.signOut(); location.reload(); };
 
 async function cargar() {
-  const mine = q => esAdmin() ? q.eq('vendedor_id', dueno) : q;
+  const mine = q => esAdmin() ? q.eq('vendedor_id', idReal(dueno)) : q;
   const [a, b, c, d] = await Promise.all([
     mine(db.from('productos').select('*')).order('creado', {ascending: false}),
     mine(db.from('costos').select('producto_id,costo,notas')),
@@ -237,6 +252,11 @@ async function cargar() {
   ]);
   for (const r of [a, b, c, d]) if (r.error) throw r.error;
   prendas = a.data; costos = {}; ligas = {}; b.data.forEach(x => { costos[x.producto_id] = x.costo; if ((x.notas || '').startsWith('ledger:')) ligas[x.producto_id] = x.notas.slice(7); }); ventas = c.data; gastos = d.data;
+  if (esAdmin() && (esMio() || esPend())) {
+    const pn = new Set(b.data.filter(x => x.notas === MARCA).map(x => x.producto_id)), va = id => pn.has(id) === esPend();
+    prendas = prendas.filter(x => va(x.id)); ventas = ventas.filter(x => va(x.producto_id)); if (esPend()) gastos = [];
+    nPend = pn.size;
+  }
 }
 
 function pintar() {
@@ -415,12 +435,13 @@ function vPrendas() {
   app.innerHTML = `${esAdmin() ? '<div class="subir"><button class="btn p" id="nueva">+ Subir prenda de mi stock</button><button class="btn al" id="nuevaAl">+ Subir prenda de aliado</button></div>' : ''}
     <h2>${esMio() ? 'Mis prendas' : 'Prendas de ' + esc(nomDe(dueno))} <span style="display:flex;gap:6px"><button class="btn s l" id="envvar">${modoEnv ? '✕ Cancelar' : '↗ Enviar varias'}</button>${esAdmin() ? '' : '<button class="btn p s" id="nueva">+ Subir prenda</button>'}</span></h2>
     ${modoEnv ? '<p class="small" style="margin:-4px 0 10px;color:var(--brand)">Toca las prendas que le quieres enviar al cliente.</p>' : ''}
-    <p class="small mut" style="margin-bottom:12px">${stock.length} en stock · ${!esMio() ? 'lo que subas aquí sale en la tienda a nombre de ' + esc(nomDe(dueno)) + '.' : esAdmin() ? 'tus prendas salen publicadas al instante.' : 'cada prenda nueva pasa por revisión de 7eloop antes de salir en la tienda.'}${esAdmin() && esMio() ? '' : ` <button class="lk" id="miTienda">↗ Link de ${esMio() ? 'mi' : 'su'} tienda</button>`}</p>
+    <p class="small mut" style="margin-bottom:12px">${stock.length} en stock · ${esPend() ? 'ya salen en la tienda. Mientras creas su cuenta dicen "Vendido por ' + esc(perfil.nombre) + '".' : !esMio() ? 'lo que subas aquí sale en la tienda a nombre de ' + esc(nomDe(dueno)) + '.' : esAdmin() ? 'tus prendas salen publicadas al instante.' : 'cada prenda nueva pasa por revisión de 7eloop antes de salir en la tienda.'}${esPend() ? ' <button class="lk" id="crearCta">Crear su cuenta</button>' : esAdmin() && esMio() ? '' : ` <button class="lk" id="miTienda">↗ Link de ${esMio() ? 'mi' : 'su'} tienda</button>`}</p>
     ${stock.map(p => itemPrenda(p)).join('') || `<div class="vacio">${esMio() ? 'Todavía no tienes prendas' : 'Todavía no hay prendas de este aliado'}. Toca <b>${!esAdmin() ? '+ Subir prenda' : esMio() ? '+ Subir prenda de mi stock' : '+ Subir prenda de aliado'}</b>.</div>`}
     ${rech.length ? `<h2 style="margin-top:20px">Rechazadas</h2><p class="small mut" style="margin-bottom:10px">Revisa las fotos o los datos y vuelve a subirlas.</p>${rech.map(p => itemPrenda(p)).join('')}` : ''}
     ${vend.length ? `<h2 style="margin-top:20px">Vendidas</h2>${vend.slice(0, 30).map(p => itemPrenda(p)).join('')}` : ''}`;
   $('nueva').onclick = async () => { if (esAdmin() && !esMio()) await cambiarDueno(yo.id); formPrenda(); };
   if ($('nuevaAl')) $('nuevaAl').onclick = elegirAliado;
+  if ($('crearCta')) $('crearCta').onclick = formAliado;
   if ($('miTienda')) $('miTienda').onclick = () => compartirTienda(dueno);
   $('envvar').onclick = () => { modoEnv = !modoEnv; envSel.clear(); vPrendas(); barraEnv(); };
   const pend = deLedger();
@@ -502,7 +523,7 @@ function formPrenda(p = null) {
   const opt = (l, v) => l.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('');
   dlg.innerHTML = `<h2>${p ? 'Editar prenda' : 'Subir prenda'} <button class="btn s l" id="x">✕</button></h2>
     <form id="fp">
-      ${esAdmin() && vendedores.filter(v => v.activo).length > 1 ? `<label>¿De quién es esta prenda?</label><select name="dueno">${vendedores.filter(v => v.activo || v.id === dueno).map(v => `<option value="${v.id}"${v.id === (p?.vendedor_id || dueno) ? ' selected' : ''}>${esc(v.nombre || 'Sin nombre')}${v.id === yo.id ? ' (tú)' : ''}</option>`).join('')}</select>` : ''}
+      ${esAdmin() && (nPend || esPend() || vendedores.filter(v => v.activo).length > 1) ? `<label>¿De quién es esta prenda?</label><select name="dueno">${vendedores.filter(v => v.activo || v.id === dueno).map(v => `<option value="${v.id}"${v.id === (esPend() ? PEND : p?.vendedor_id || dueno) ? ' selected' : ''}>${esc(v.nombre || 'Sin nombre')}${v.id === yo.id ? ' (tú)' : ''}</option>`).join('')}<option value="${PEND}"${esPend() ? ' selected' : ''}>Aliado sin cuenta todavía</option></select>` : ''}
       <label>Fotos (máximo 10). Toca una foto para volverla portada.</label>
       <div class="fotos" id="fts"></div>
       <input type="file" id="file" accept="image/*" multiple hidden>
@@ -559,7 +580,7 @@ function formPrenda(p = null) {
       const datos = {nombre: f.get('nombre').trim(), marca: f.get('marca').trim(), talla: f.get('talla').trim(),
         categoria: f.get('categoria'), genero: f.get('genero'), estado: f.get('estado'), medidas: f.get('medidas').trim() || null,
         precio, negociable: !!f.get('negociable'), envio_incluido: !!f.get('envio_incluido'), fotos: final};
-      const de = f.get('dueno') || dueno; if (esAdmin()) datos.vendedor_id = de;
+      const de = f.get('dueno') || dueno; if (esAdmin()) datos.vendedor_id = idReal(de);
       let id = p?.id;
       if (p && esAdmin() && p.publicacion === 'pendiente') datos.publicacion = 'disponible';
       if (p) { const {error} = await db.from('productos').update(datos).eq('id', id); if (error) throw error; }
@@ -567,7 +588,7 @@ function formPrenda(p = null) {
         if (esAdmin()) datos.publicacion = 'disponible';
         const {data, error} = await db.from('productos').insert(datos).select('id').single(); if (error) throw error; id = data.id;
       }
-      const {error: ec} = await db.from('costos').upsert({producto_id: id, vendedor_id: de, costo: num(f.get('costo'))}); if (ec) throw ec;
+      const {error: ec} = await db.from('costos').upsert({producto_id: id, vendedor_id: idReal(de), costo: num(f.get('costo')), ...(de === PEND ? {notas: MARCA} : esPend() ? {notas: null} : {})}); if (ec) throw ec;
       if (quitadas.length) await db.storage.from('fotos').remove(quitadas);
       dlg.close(); await cargar(); pintar();
       aviso(de !== dueno ? 'Guardada en el inventario de ' + nomDe(de) : p ? 'Cambios guardados' : esAdmin() ? 'Publicada en la tienda' : 'Enviada a revisión');
@@ -633,6 +654,7 @@ function vVentas() {
 
 // ───────── Gastos ─────────
 function vGastos() {
+  if (esPend()) { app.onclick = null; app.innerHTML = '<h2>Gastos de tu aliado</h2><div class="vacio">Cuando crees su cuenta puedes anotarle gastos aquí.</div>'; return; }
   app.innerHTML = `<h2>Otros gastos</h2>
     <p class="small mut" style="margin-bottom:10px">Gastos del negocio que no son de una prenda: bolsas, transporte, publicidad…</p>
     <form class="card" id="fg"><div class="row"><div><label>Concepto</label><input name="c" required maxlength="60" placeholder="Bolsas de envío"></div>
@@ -642,7 +664,7 @@ function vGastos() {
       <div class="small mut">${fecha(g.fecha)} · ${fmt(g.valor)}</div></div><button class="btn s l" data-del="${g.id}">✕</button></div>`).join('') || '<div class="vacio">Sin gastos registrados.</div>'}</div>`;
   $('fg').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target);
-    try { const {error} = await db.from('gastos').insert({vendedor_id: dueno, concepto: f.get('c').trim(), valor: num(f.get('v'))}); if (error) throw error; await cargar(); pintar(); aviso('Gasto agregado'); } catch (er) { falla(er); }
+    try { const {error} = await db.from('gastos').insert({vendedor_id: idReal(dueno), concepto: f.get('c').trim(), valor: num(f.get('v'))}); if (error) throw error; await cargar(); pintar(); aviso('Gasto agregado'); } catch (er) { falla(er); }
   };
   app.onclick = async e => {
     const b = e.target.closest('[data-del]'); if (!b || !confirm('¿Borrar este gasto?')) return;
