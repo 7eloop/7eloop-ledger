@@ -389,6 +389,7 @@ async function cargar() {
   const id = new URLSearchParams(location.search).get('p'); if (id) abrir(id, false);
 }
 cargar();
+addEventListener('seven:ver', () => { if (!$('det').classList.contains('on')) cargar(); });   // al volver a esta pestaña en la app
 if (DE) db.auth.getSession().then(({data}) => { if (data.session?.user?.id === DE) { soyDueno = true; pintar(); } }).catch(() => {});
 </script>
 </body>
