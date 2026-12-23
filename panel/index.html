@@ -97,6 +97,8 @@ const esMio = () => dueno === yo.id;
 const PEND = 'pend', MARCA = 'aliado:pend', esPend = () => dueno === PEND, idReal = id => id === PEND ? yo.id : id;
 let nPend = 0;
 const nomDe = id => id === PEND ? 'tu aliado' : vendedores.find(v => v.id === id)?.nombre || 'Sin nombre';
+// Un aliado comparte siempre links de su propia tienda (con su WhatsApp).
+const miV = () => esAdmin() ? '' : 'v=' + yo.id + '&';
 const linkTienda = id => new URL('../tienda/?v=' + id, location.href).href;
 async function compartirTienda(id) {
   const url = linkTienda(id);
@@ -229,6 +231,7 @@ async function arrancar() {
   if (!perfil.activo) { app.innerHTML = '<div class="vacio">Tu cuenta está suspendida. Escríbele a 7eloop.</div>'; $('salir').hidden = false; return; }
   $('quien').textContent = perfil.nombre + (esAdmin() ? ' · admin' : '');
   $('salir').hidden = false;
+  if (!esAdmin()) document.querySelector('a[href^="../tienda/"]').href = '../tienda/?v=' + yo.id;
   const tabs = [['prendas', '👕', 'Prendas'], ['ventas', '💸', 'Ventas'], ['gastos', '🧾', 'Gastos'], ['resumen', '📊', 'Resumen']];
   if (esAdmin()) tabs.push(['admin', '⚙️', 'Admin']);
   $('nav').innerHTML = tabs.map(([k, i, t]) => `<button data-v="${k}"><b>${i}</b>${t}</button>`).join('');
@@ -483,7 +486,7 @@ function barraEnv() {
   let bar = $('barEnv');
   if (!bar) { document.body.insertAdjacentHTML('beforeend', '<div id="barEnv"><span id="barEnvN"></span><button class="btn" id="barEnvB">Enviar link</button></div>'); bar = $('barEnv');
     $('barEnvB').onclick = async () => {
-      const ids = [...envSel], url = new URL('../tienda/' + (ids.length === 1 ? '?p=' + ids[0] : '?s=' + ids.join(',')), location.href).href;
+      const ids = [...envSel], url = new URL('../tienda/' + (ids.length === 1 ? '?' + miV() + 'p=' + ids[0] : '?' + miV() + 's=' + ids.join(',')), location.href).href;
       const txt = ids.length === 1 ? 'Mira esta prenda en 7eloop' : `Te escogí ${ids.length} prendas en 7eloop`;
       try { if (navigator.share) await navigator.share({title: '7eloop', text: txt, url}); else { await navigator.clipboard.writeText(url); aviso('Link copiado. Pégalo en el chat del cliente.'); } } catch {}
     }; }
@@ -501,7 +504,7 @@ async function accionPrenda(e) {
     if (a === 'editar') return formPrenda(p);
     if (a === 'vender') return formVenta(p);
     if (a === 'link') {
-      const url = new URL('../tienda/?p=' + p.id, location.href).href;
+      const url = new URL('../tienda/?' + miV() + 'p=' + p.id, location.href).href;
       try { if (navigator.share) await navigator.share({title: '7eloop', text: `${p.marca} ${p.nombre} · ${fmt(p.precio)}`, url}); else { await navigator.clipboard.writeText(url); aviso('Link copiado'); } } catch {}
       return;
     }

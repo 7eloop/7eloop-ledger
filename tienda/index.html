@@ -190,7 +190,18 @@ const sel = new Set();
 const BASE = location.origin + location.pathname;
 const params = new URLSearchParams(location.search);
 const SOLO = (params.get('s') || '').split(',').filter(Boolean);
-const DE = params.get('v') || '';   // ?v=id → solo las prendas de ese vendedor
+const DE = params.get('v') || '';   // ?v=id → la tienda de ese vendedor
+// Tiendas compartidas: muestran lo del aliado más lo de los vendedores en `con`, y todo pide a su WhatsApp.
+const PRINCIPAL = 'f3901254-9ce9-451a-b5d3-07dda1de7640'; // 7eloop
+const TIENDAS = {
+  '1a400b71-f8da-4025-b2ba-1cb001c5a491': {wa: '573133546483', con: [PRINCIPAL]} // offwear
+};
+const T = TIENDAS[DE];
+const enTienda = p => !DE || p.vendedor_id === DE || !!T?.con?.includes(p.vendedor_id);
+const nomT = () => (DE && vendedores[DE]) || '7eloop';
+const pedir = texto => T?.wa ? `https://wa.me/${T.wa}?text=${encodeURIComponent(texto)}` : wa(texto);
+// Arma un link conservando la tienda en la que está el cliente.
+const ruta = q => { const l = [DE && 'v=' + encodeURIComponent(DE), q].filter(Boolean).join('&'); return BASE + (l ? '?' + l : ''); };
 const $ = id => document.getElementById(id);
 const DIAS7 = 3 * 864e5; // "Recién llegado": publicado en los últimos 3 días
 const esNuevo = p => p.publicacion === 'disponible' && p.publicado_en && Date.now() - new Date(p.publicado_en) < DIAS7;
@@ -241,9 +252,9 @@ function pintar() {
     const l = SOLO.map(id => todos.find(p => p.id === id)).filter(Boolean);
     const disp = l.filter(p => p.publicacion !== 'vendida');
     $('selban').innerHTML = `<section class="selban"><h2>Selección para ti ✦</h2>
-      <span>${l.length} ${l.length === 1 ? 'prenda escogida' : 'prendas escogidas'} por 7eloop${disp.length < l.length ? ' · algunas ya se vendieron' : ''}</span>
-      <div class="acc">${disp.length ? `<a class="btn wa" target="_blank" rel="noopener" href="${wa('Hola 7eloop 👋 Me interesan estas prendas:\n' + disp.map(p => `• ${p.marca} ${p.nombre}, talla ${p.talla || '—'}, ${fmt(p.precio)}`).join('\n') + '\n' + location.href)}">Pedir ${disp.length > 1 ? 'todas' : ''} por WhatsApp</a>` : ''}
-      <a class="btn l" href="${BASE}">Ver toda la tienda</a></div></section>`;
+      <span>${l.length} ${l.length === 1 ? 'prenda escogida' : 'prendas escogidas'} por ${esc(nomT())}${disp.length < l.length ? ' · algunas ya se vendieron' : ''}</span>
+      <div class="acc">${disp.length ? `<a class="btn wa" target="_blank" rel="noopener" href="${pedir('Hola ' + nomT() + ' 👋 Me interesan estas prendas:\n' + disp.map(p => `• ${p.marca} ${p.nombre}, talla ${p.talla || '—'}, ${fmt(p.precio)}`).join('\n') + '\n' + location.href)}">Pedir ${disp.length > 1 ? 'todas' : ''} por WhatsApp</a>` : ''}
+      <a class="btn l" href="${ruta('')}">Ver toda la tienda</a></div></section>`;
     for (const el of [$('herow'), $('toolbar'), document.querySelector('.filtros')]) el.style.display = 'none';
     $('lista').innerHTML = l.map(tarjeta).join('');
     $('vacio').hidden = l.length > 0; $('vacio').textContent = 'Estas prendas ya no están disponibles.';
@@ -253,11 +264,11 @@ function pintar() {
     $('herow').style.display = 'none';
     $('selban').innerHTML = `<section class="selban"><h2>${vendedores[DE] ? 'Tienda de ' + esc(vendedores[DE]) : 'Esta tienda no está disponible'}</h2>
       <span>Ropa americana 100% original · Envíos a todo Colombia</span>
-      <div class="acc"><a class="btn l" href="${BASE}">Ver toda la tienda 7eloop</a></div></section>`;
+      ${T ? '' : `<div class="acc"><a class="btn l" href="${BASE}">Ver toda la tienda 7eloop</a></div>`}</section>`;
   }
   cat = $('cat').value; gen = $('gen').value;
   const q = $('q').value.trim().toLowerCase();
-  let l = todos.filter(p => !DE || p.vendedor_id === DE).filter(p => tab === 'vend' ? p.publicacion === 'vendida' : p.publicacion !== 'vendida')
+  let l = todos.filter(enTienda).filter(p => tab === 'vend' ? p.publicacion === 'vendida' : p.publicacion !== 'vendida')
     .filter(p => !cat || p.categoria === cat)
     .filter(p => !gen || p.genero === gen || (gen !== 'unisex' && p.genero === 'unisex'))
     .filter(p => !q || (p.marca + ' ' + p.nombre + ' ' + p.talla).toLowerCase().includes(q));
@@ -273,10 +284,10 @@ function pintar() {
 
 function abrir(id, push = true) {
   const p = todos.find(x => x.id === id); if (!p) return;
-  if (push) history.pushState({p: id}, '', '?p=' + id);
+  if (push) history.pushState({p: id}, '', ruta('p=' + id));
   const fotos = p.fotos.length ? p.fotos : [];
   const vend = vendedores[p.vendedor_id];
-  const link = location.origin + location.pathname + '?p=' + p.id;
+  const link = ruta('p=' + p.id);
   const titulo = `${p.marca} ${p.nombre}`.trim();
   const vendida = p.publicacion === 'vendida';
   $('det').innerHTML = `
@@ -306,12 +317,12 @@ function abrir(id, push = true) {
     </div>
     ${vendida ? '' : `<div class="acciones">
       ${p.negociable ? '<button class="btn l" id="oferta">Hacer una oferta</button>' : ''}
-      <a class="btn wa" target="_blank" rel="noopener" href="${wa(`Hola 7eloop 👋 Quiero ${p.publicacion === 'apartada' ? 'saber si se libera' : 'comprar'}: ${titulo}, talla ${p.talla || '—'}, de ${fmt(p.precio)}.\n${link}`)}">Pedir por WhatsApp</a>
+      <a class="btn wa" target="_blank" rel="noopener" href="${pedir(`Hola ${nomT()} 👋 Quiero ${p.publicacion === 'apartada' ? 'saber si se libera' : 'comprar'}: ${titulo}, talla ${p.talla || '—'}, de ${fmt(p.precio)}.\n${link}`)}">Pedir por WhatsApp</a>
     </div>`}`;
   $('det').classList.add('on'); $('det').scrollTop = 0; document.body.style.overflow = 'hidden';
   if (!push) directo = true;
-  $('cerrar').onclick = () => { if (directo) { directo = false; history.replaceState(null, '', location.pathname); cerrar(); } else history.back(); };
-  $('compartir').onclick = () => compartir(link, titulo + ' · 7eloop', `${titulo} · ${fmt(p.precio)} · talla ${p.talla || '—'}`);
+  $('cerrar').onclick = () => { if (directo) { directo = false; history.replaceState(null, '', ruta('')); cerrar(); } else history.back(); };
+  $('compartir').onclick = () => compartir(link, titulo + ' · ' + nomT(), `${titulo} · ${fmt(p.precio)} · talla ${p.talla || '—'}`);
   if ($('envlink')) $('envlink').onclick = $('compartir').onclick;
   const g = $('gal'), d = $('dots');
   if (g && d) g.onscroll = () => { const i = Math.round(g.scrollLeft / g.clientWidth); [...d.children].forEach((x, j) => x.className = j === i ? 'on' : ''); };
@@ -319,7 +330,7 @@ function abrir(id, push = true) {
   if (of) of.onclick = () => {
     const v = prompt(`¿Cuánto ofreces por ${titulo}? (precio: ${fmt(p.precio)})`);
     const n = SEVEN.num(v); if (!n) return;
-    window.open(wa(`Hola 7eloop 👋 Quiero hacer una oferta de ${fmt(n)} por: ${titulo}, talla ${p.talla || '—'} (precio ${fmt(p.precio)}).\n${link}`), '_blank');
+    window.open(pedir(`Hola ${nomT()} 👋 Quiero hacer una oferta de ${fmt(n)} por: ${titulo}, talla ${p.talla || '—'} (precio ${fmt(p.precio)}).\n${link}`), '_blank');
   };
 }
 function cerrar() { $('det').classList.remove('on'); document.body.style.overflow = ''; }
@@ -346,8 +357,8 @@ $('envvar').onclick = () => {
 };
 $('barraE').onclick = () => {
   const ids = [...sel];
-  if (ids.length === 1) return compartir(BASE + '?p=' + ids[0], '7eloop', 'Mira esta prenda en 7eloop');
-  compartir(BASE + '?s=' + ids.join(','), 'Selección 7eloop', `Te escogí ${ids.length} prendas en 7eloop`);
+  if (ids.length === 1) return compartir(ruta('p=' + ids[0]), nomT(), 'Mira esta prenda en ' + nomT());
+  compartir(ruta('s=' + ids.join(',')), 'Selección ' + nomT(), `Te escogí ${ids.length} prendas en ${nomT()}`);
 };
 $('ayuda').onclick = e => { e.preventDefault(); alert('Cómo comprar en 7eloop:\n\n1. Elige tu prenda y toca "Pedir por WhatsApp".\n2. Te confirmamos disponibilidad y el valor del envío a tu ciudad.\n3. Pagas por Nequi o Llaves.\n4. Te enviamos la prenda y te pasamos la guía.\n\nSi llevas varias prendas, pagas un solo envío.'); };
 
