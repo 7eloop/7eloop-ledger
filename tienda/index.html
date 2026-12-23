@@ -10,7 +10,16 @@
 <meta property="og:description" content="Marcas reales, de mano en mano. Envíos a todo Colombia.">
 <meta property="og:image" content="../img/isotipo.png">
 <link rel="icon" type="image/png" href="../img/favicon.png">
-<link rel="apple-touch-icon" href="../img/isotipo.png">
+<link rel="apple-touch-icon" href="../img/app-192.png">
+<link rel="manifest" href="app.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="7eloop">
+<script>
+// La tienda de cada aliado se instala como su propia app.
+const APPS = {'1a400b71-f8da-4025-b2ba-1cb001c5a491': 'offwear'}, APP = APPS[new URLSearchParams(location.search).get('v')];
+if (APP) { document.querySelector('link[rel="manifest"]').href = APP + '.webmanifest'; document.querySelector('meta[name="apple-mobile-web-app-title"]').content = APP; }
+</script>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../lib/estilo.css">
 <style>
@@ -175,6 +184,7 @@ main.wrap{padding-top:20px}
 <footer><div class="wrap">
   <b style="color:var(--ink)">7eloop</b>
   <span>Solo ropa original · Pagos con Nequi y Llaves · Envíos a todo Colombia</span>
+  <a href="#" data-instalar style="font-weight:600;color:var(--brand)">📲 Instalar la app</a>
   <span>¿Vendes ropa americana? <a href="../panel/">Entra como vendedor</a> (beta por invitación)</span>
 </div></footer>
 
@@ -182,6 +192,7 @@ main.wrap{padding-top:20px}
 
 <script src="../lib/supabase.js"></script>
 <script src="../lib/comun.js"></script>
+<script src="../lib/app.js"></script>
 <script>
 const {db, CATEGORIAS, GENEROS, fmt, esc, wa, etiqueta, fotoUrl} = SEVEN;
 let todos = [], vendedores = {}, tab = 'disp', cat = '', gen = '';

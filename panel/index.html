@@ -7,11 +7,16 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#7039C8">
 <link rel="icon" type="image/png" href="../img/favicon.png">
-<link rel="apple-touch-icon" href="../img/isotipo.png">
+<link rel="apple-touch-icon" href="../img/panel-192.png">
+<link rel="manifest" href="app.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="7e Panel">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../lib/estilo.css">
 <style>
-#app{padding-top:16px;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+#app{padding-top:16px;padding-bottom:24px}
+.pinst{text-align:center;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 #quien{color:#e9e1fb!important}
 .auth{max-width:420px;margin:40px auto}
 .auth h1{font-size:22px;margin-bottom:4px}
@@ -79,11 +84,13 @@ dialog::backdrop{background:#1c172680}
 </div></header>
 <div class="wrap" id="dueno" hidden></div>
 <main class="wrap" id="app"></main>
+<div class="pinst"><button class="lk" data-instalar>📲 Instalar el panel como app</button></div>
 <nav class="tabs" id="nav" hidden></nav>
 <dialog id="dlg"></dialog>
 
 <script src="../lib/supabase.js"></script>
 <script src="../lib/comun.js"></script>
+<script src="../lib/app.js"></script>
 <script>
 const {db, CATEGORIAS, GENEROS, ESTADOS, fmt, esc, num, etiqueta, fotoUrl, prepararFoto} = SEVEN;
 const $ = id => document.getElementById(id);
