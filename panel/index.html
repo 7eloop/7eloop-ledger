@@ -111,6 +111,7 @@ let prendas = [], costos = {}, ventas = [], gastos = [];
 function aviso(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 2400); }
 function falla(e) { console.error(e); aviso('Algo falló: ' + (e?.message || e)); }
 const esAdmin = () => perfil?.rol === 'admin';
+const DIRECTOS = ['1a400b71-f8da-4025-b2ba-1cb001c5a491'], directo = () => DIRECTOS.includes(yo.id);   // offwear publica sin revisión (la regla real está en la base de datos)
 // El admin puede manejar el inventario de otro vendedor. `dueno` es de quién son las prendas que se ven y se suben.
 let dueno = null, vendedores = [];
 const esMio = () => dueno === yo.id;
@@ -482,7 +483,7 @@ function vPrendas() {
   app.innerHTML = `${esAdmin() ? '<div class="subir"><button class="btn p" id="nueva">+ Subir prenda de mi stock</button><button class="btn al" id="nuevaAl">+ Subir prenda de aliado</button></div>' : ''}
     <h2>${esMio() ? 'Mis prendas' : 'Prendas de ' + esc(nomDe(dueno))} <span style="display:flex;gap:6px"><button class="btn s l" id="envvar">${modoEnv ? '✕ Cancelar' : '<svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#enviar"/></svg> Enviar varias'}</button>${esAdmin() ? '' : '<button class="btn p s" id="nueva">+ Subir prenda</button>'}</span></h2>
     ${modoEnv ? '<p class="small" style="margin:-4px 0 10px;color:var(--brand)">Toca las prendas que le quieres enviar al cliente.</p>' : ''}
-    <p class="small mut" style="margin-bottom:12px">${stock.length} en stock · ${esPend() ? 'ya salen en la tienda. Mientras creas su cuenta dicen "Vendido por ' + esc(perfil.nombre) + '".' : !esMio() ? 'lo que subas aquí sale en la tienda a nombre de ' + esc(nomDe(dueno)) + '.' : esAdmin() ? 'tus prendas salen publicadas al instante.' : 'cada prenda nueva pasa por revisión de 7eloop antes de salir en la tienda.'}${esPend() ? ' <button class="lk" id="crearCta">Crear su cuenta</button>' : esAdmin() && esMio() ? '' : ` <button class="lk" id="miTienda"><svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#enviar"/></svg> Link de ${esMio() ? 'mi' : 'su'} tienda</button>`}</p>
+    <p class="small mut" style="margin-bottom:12px">${stock.length} en stock · ${esPend() ? 'ya salen en la tienda. Mientras creas su cuenta dicen "Vendido por ' + esc(perfil.nombre) + '".' : !esMio() ? 'lo que subas aquí sale en la tienda a nombre de ' + esc(nomDe(dueno)) + '.' : esAdmin() ? 'tus prendas salen publicadas al instante.' : directo() ? 'tus prendas salen en la tienda al instante.' : 'cada prenda nueva pasa por revisión de 7eloop antes de salir en la tienda.'}${esPend() ? ' <button class="lk" id="crearCta">Crear su cuenta</button>' : esAdmin() && esMio() ? '' : ` <button class="lk" id="miTienda"><svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#enviar"/></svg> Link de ${esMio() ? 'mi' : 'su'} tienda</button>`}</p>
     ${stock.map(p => itemPrenda(p)).join('') || `<div class="vacio">${esMio() ? 'Todavía no tienes prendas' : 'Todavía no hay prendas de este aliado'}. Toca <b>${!esAdmin() ? '+ Subir prenda' : esMio() ? '+ Subir prenda de mi stock' : '+ Subir prenda de aliado'}</b>.</div>`}
     ${rech.length ? `<h2 style="margin-top:20px">Rechazadas</h2><p class="small mut" style="margin-bottom:10px">Revisa las fotos o los datos y vuelve a subirlas.</p>${rech.map(p => itemPrenda(p)).join('')}` : ''}
     ${vend.length ? `<h2 style="margin-top:20px">Vendidas</h2>${vend.slice(0, 30).map(p => itemPrenda(p)).join('')}` : ''}`;
@@ -587,7 +588,7 @@ function formPrenda(p = null) {
       <label class="chk"><input type="checkbox" name="negociable"${p?.negociable ? ' checked' : ''}> Precio negociable (sale el botón "Hacer una oferta")</label>
       <label class="chk"><input type="checkbox" name="envio_incluido"${p?.envio_incluido ? ' checked' : ''}> Envío incluido (tú pagas el envío)</label>
       <div class="err" id="err"></div>
-      <button class="btn p" style="width:100%;margin-top:18px" id="guardar">${p ? 'Guardar cambios' : esAdmin() ? 'Publicar' : 'Enviar a revisión'}</button>
+      <button class="btn p" style="width:100%;margin-top:18px" id="guardar">${p ? 'Guardar cambios' : esAdmin() || directo() ? 'Publicar' : 'Enviar a revisión'}</button>
     </form>`;
   dlg.showModal();
   $('x').onclick = () => dlg.close();
@@ -628,17 +629,17 @@ function formPrenda(p = null) {
         categoria: f.get('categoria'), genero: f.get('genero'), estado: f.get('estado'), medidas: f.get('medidas').trim() || null,
         precio, negociable: !!f.get('negociable'), envio_incluido: !!f.get('envio_incluido'), fotos: final};
       const de = f.get('dueno') || dueno; if (esAdmin()) datos.vendedor_id = idReal(de);
-      let id = p?.id;
+      let id = p?.id, publ;
       if (p && esAdmin() && p.publicacion === 'pendiente') datos.publicacion = 'disponible';
       if (p) { const {error} = await db.from('productos').update(datos).eq('id', id); if (error) throw error; }
       else {
         if (esAdmin()) datos.publicacion = 'disponible';
-        const {data, error} = await db.from('productos').insert(datos).select('id').single(); if (error) throw error; id = data.id;
+        const {data, error} = await db.from('productos').insert(datos).select('id,publicacion').single(); if (error) throw error; id = data.id; publ = data.publicacion;
       }
       const {error: ec} = await db.from('costos').upsert({producto_id: id, vendedor_id: idReal(de), costo: num(f.get('costo')), ...(de === PEND ? {notas: MARCA} : esPend() ? {notas: null} : {})}); if (ec) throw ec;
       if (quitadas.length) await db.storage.from('fotos').remove(quitadas);
       dlg.close(); await cargar(); pintar();
-      aviso(de !== dueno ? 'Guardada en el inventario de ' + nomDe(de) : p ? 'Cambios guardados' : esAdmin() ? 'Publicada en la tienda' : 'Enviada a revisión'); if (!p && esMio()) sincronizarTienda(true);
+      aviso(de !== dueno ? 'Guardada en el inventario de ' + nomDe(de) : p ? 'Cambios guardados' : esAdmin() || publ === 'disponible' ? 'Publicada en la tienda' : 'Enviada a revisión'); if (!p && esMio()) sincronizarTienda(true);
     } catch (er) { b.disabled = false; b.textContent = 'Intentar de nuevo'; $('err').textContent = er.message; }
   };
 }
