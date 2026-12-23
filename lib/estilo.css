@@ -48,3 +48,6 @@ dialog.inst h2{font-size:19px;margin:12px 0 8px;display:block}
 dialog.inst ol{text-align:left;margin:0 0 16px;padding-left:22px;line-height:1.6}dialog.inst p{margin:0 0 16px}
 dialog.inst .btn{width:100%;margin-top:8px}
 [data-instalar][hidden]{display:none!important}
+
+/* Íconos de línea (img/iconos.svg), toman el color del texto */
+.ic{width:1.25em;height:1.25em;display:inline-block;vertical-align:-.27em;flex:none}

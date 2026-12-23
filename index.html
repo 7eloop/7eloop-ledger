@@ -102,6 +102,7 @@ dialog h3{margin:0 0 4px;font-size:22px}
 .hist li{cursor:default}
 .fab button.a{background:light-dark(#efe8fb,#2a2140);color:var(--acc)}
 .inv li .ed2{min-height:40px;padding:0 12px;background:var(--card);flex:none}
+.ic{width:1.25em;height:1.25em;display:inline-block;vertical-align:-.27em;flex:none}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;display:none;z-index:9;max-width:90vw}
 </style>
 </head>
@@ -112,7 +113,7 @@ dialog h3{margin:0 0 4px;font-size:22px}
   <nav id="nav"><button data-v="inicio">Inicio</button><button data-v="inventario">Inventario</button><button data-v="aliados">Aliados</button><button data-v="ventas">Historial</button><button data-v="clientes">Clientes</button><button data-v="calculadora">Calcular</button><button data-v="ajustes">Ajustes</button></nav>
 </div></header>
 <main class="wrap" id="main"></main>
-<div class="fab"><button class="g" id="bVenta">+ Venta</button><button class="a" id="bAli">✦ Aliado</button><button class="k" id="bGasto">− Gasto</button></div>
+<div class="fab"><button class="g" id="bVenta">+ Venta</button><button class="a" id="bAli"><svg class="ic" aria-hidden="true"><use href="img/iconos.svg#aliados"/></svg> Aliado</button><button class="k" id="bGasto">− Gasto</button></div>
 
 <dialog id="dVenta"><form method="dialog" id="fVenta">
   <h3 id="vT">Venta</h3><p class="mut" id="vS" style="margin:0"></p><div id="vImg" class="pics" hidden></div>
@@ -127,7 +128,7 @@ dialog h3{margin:0 0 4px;font-size:22px}
 </form></dialog>
 
 <dialog id="dAli"><form method="dialog" id="fAli">
-  <h3>✦ Venta aliada</h3><p class="mut" style="margin:0">Plata de un parcero u otro stock.</p>
+  <h3>Venta aliada</h3><p class="mut" style="margin:0">Plata de un parcero u otro stock.</p>
   <label for="aN">¿Qué fue? <span class="mut">(opcional)</span></label><input id="aN" placeholder="Jersey de Juan">
   <div class="row"><div><label for="aP">Vendido en</label><input id="aP" inputmode="numeric" placeholder="150000"></div><div><label for="aDu">Le das al dueño</label><input id="aDu" inputmode="numeric" placeholder="100000"></div></div>
   <div class="calc" id="aCalc"></div>
@@ -234,7 +235,7 @@ const insV=m=>m.ins??(cfg().ins??1000);/* copias, bolsa y cinta: fijo por venta 
 const ganV=m=>m.monto-costoV(m)-(m.extra||0)-insV(m);
 const deuda=cid=>arr('movs').reduce((s,m)=>m.cli!==cid?s:(m.t==='venta'||m.t==='aliado')&&m.metodo==='Fiado'?s+m.monto:m.t==='abono'?s-m.monto:s,0);
 const gName=m=>m.cat||m.nota||'Otro';
-const label=m=>m.t==='aliado'?'✦ '+(m.n||'Venta aliada'):m.t==='venta'?(m.items||[]).map(i=>(i.q>1?i.q+'× ':'')+i.n).join(', ')||'Venta':m.t==='abono'?'Abono · '+(S.clis[m.cli]?.n||''):m.t==='gasto'?gName(m):m.t==='compra'?'Compra · '+m.n:m.t==='aporte'?'Capital':m.t==='retiro'?'Retiro':m.t==='apartar'?'Apartado':m.n||m.t;
+const label=m=>m.t==='aliado'?'Aliado · '+(m.n||'Venta'):m.t==='venta'?(m.items||[]).map(i=>(i.q>1?i.q+'× ':'')+i.n).join(', ')||'Venta':m.t==='abono'?'Abono · '+(S.clis[m.cli]?.n||''):m.t==='gasto'?gName(m):m.t==='compra'?'Compra · '+m.n:m.t==='aporte'?'Capital':m.t==='retiro'?'Retiro':m.t==='apartar'?'Apartado':m.n||m.t;
 /* % de cada ganancia: primero llena gastos fijos y colchón; aparte, la parte para ti; el resto se reinvierte */
 function reparte(g,F){const c=cfg(),pct=Math.min(100,Math.max(0,c.pct??25)),pl=Math.min(100-pct,Math.max(0,c.pctL??12));
   const a={};g=Math.max(0,g);let q=g*pct/100;const q0=q;
@@ -291,7 +292,7 @@ V.inicio=R=>{const c=cfg(),M=R.mes,FG=R.fijoG,cats=Object.entries(R.cats).sort((
     <div class="kpi"><span>Para ti</span><b class="in">${money(M.ti)}</b><small>Tu ganancia de las ventas</small></div>
   </div>
   <div class="mini"><span>Copias y extras <b>${money(M.ins)}</b></span><span>Te deben <b>${money(R.cobrar||0)}</b></span><span>Gastado <b>${money(M.gastos)}</b></span></div>
-  ${M.nA?`<div class="sob" style="margin-top:10px"><div class="top"><b>✦ Aliados del mes</b><span class="amt in">${money(M.ali)}</span></div><span class="mut">${M.nA} ${M.nA===1?'venta':'ventas'} · ganancia neta</span></div>`:''}
+  ${M.nA?`<div class="sob" style="margin-top:10px"><div class="top"><b>Aliados del mes</b><span class="amt in">${money(M.ali)}</span></div><span class="mut">${M.nA} ${M.nA===1?'venta':'ventas'} · ganancia neta</span></div>`:''}
   <h2>Sobres · ${esc(pName(Date.now()))}</h2>
   ${c.sobres.filter(x=>x.tipo!=='libre').map(x=>{const v=R.sobMes[x.id]||0,p=x.meta?Math.min(100,v/x.meta*100):0;return `<div class="sob"><div class="top"><b>${esc(x.n)}</b><span class="amt">${money(v)} <span class="mut">/ ${money(x.meta)}</span></span></div><div class="track"><i class="${p>=100?'full':''}" style="width:${p}%"></i></div><span class="mut">Guardado: ${money(R.saldo[x.id])}</span></div>`}).join('')}
   <h2>Gastos del mes</h2>
@@ -305,7 +306,7 @@ V.inicio=R=>{const c=cfg(),M=R.mes,FG=R.fijoG,cats=Object.entries(R.cats).sort((
   ${(()=>{const sf=c.sobres.find(x=>x.id==='fijos')||c.sobres.find(x=>x.tipo!=='libre')||{},tot=c.fijos.reduce((t,f)=>t+(f.v||0),0),lle=Math.min(tot,R.sobMes[sf.id]||0),fal=Math.max(0,tot-lle),pg=c.fijos.reduce((t,f)=>t+(FG[f.n]||0),0),pr=tot?Math.min(100,lle/tot*100):0;
     return `<div class="sob tg"><div class="top"><b>Total gastos fijos</b><span class="amt">${money(tot)}</span></div>
     <div class="track big2"><i class="${pr>=100?'full':''}" style="width:${pr}%"></i></div>
-    <div class="top"><span>Llevas <b class="bl">${money(lle)}</b> <span class="mut">(${Math.round(pr)} %)</span></span><span>${fal?`Falta <b class="out">${money(fal)}</b>`:'<b class="in">¡Completo! ✅</b>'}</span></div>
+    <div class="top"><span>Llevas <b class="bl">${money(lle)}</b> <span class="mut">(${Math.round(pr)} %)</span></span><span>${fal?`Falta <b class="out">${money(fal)}</b>`:'<b class="in">¡Completo!</b>'}</span></div>
     <span class="mut">Ya pagaste ${money(pg)}${M.gastos-pg>0?` · Otros gastos ${money(M.gastos-pg)}`:''} · Total gastado ${money(M.gastos)}</span></div>`})()}`};
 const vendidos=()=>{const o={};for(const m of arr('movs'))if(m.t==='venta')for(const i of m.items||[])if(i.pid)o[i.pid]=m;return o};
 const dias=t=>Math.max(0,Math.floor((Date.now()-t)/864e5));
@@ -313,8 +314,8 @@ let iq='',im='disp';
 function invList(){const V=vendidos(),q=iq.toLowerCase();
   const ps=arr('prods').filter(p=>p.f&&(im==='disp')===!V[p.id]).filter(p=>!q||(p.n+' '+(p.b||'')+' '+(p.nota||'')).toLowerCase().includes(q)).sort((a,b)=>im==='disp'?a.f-b.f:(V[b.id].f-V[a.id].f));
   if(!ps.length)return `<div class="empty">${im==='disp'?(arr('prods').some(p=>p.f)?'Nada disponible':'Agrega lo que tienes para vender'):'Nada vendido todavía'}</div>`;
-  return `<ul class="list inv">${ps.map(p=>{const m=V[p.id];const nf=fotosP(p).length,th=p.img?`<span class="thw"><img class="th" src="${esc(p.img)}" alt="">${nf>1?`<span class="n">${nf}</span>`:''}</span>`:'<span class="th">👕</span>',br=p.b?`<span class="brand">${esc(p.b)}</span>`:'';return m?`<li data-mov="${esc(m.id)}" tabindex="0" role="button">${th}<div>${br}<b>${esc(p.n)}</b><small>${p.nota?esc(p.nota)+' · ':''}vendido ${fmtDate(m.f)} · en ${dias(p.f)-dias(m.f)} días${m.cli?' · '+esc(S.clis[m.cli]?.n||''):''}</small></div><span class="amt in">${money(m.monto)}</span></li>`
-   :`<li data-sell="${esc(p.id)}" tabindex="0" role="button">${th}<div>${br}<b>${esc(p.n)}</b><small>${p.nota?esc(p.nota)+' · ':''}costó ${money(p.c)} · ${dias(p.f)} días</small></div><button class="ed2" data-ep="${esc(p.id)}" aria-label="Editar">✎</button></li>`}).join('')}</ul>`}
+  return `<ul class="list inv">${ps.map(p=>{const m=V[p.id];const nf=fotosP(p).length,th=p.img?`<span class="thw"><img class="th" src="${esc(p.img)}" alt="">${nf>1?`<span class="n">${nf}</span>`:''}</span>`:'<span class="th"><svg class="ic" aria-hidden="true"><use href="img/iconos.svg#prenda"/></svg></span>',br=p.b?`<span class="brand">${esc(p.b)}</span>`:'';return m?`<li data-mov="${esc(m.id)}" tabindex="0" role="button">${th}<div>${br}<b>${esc(p.n)}</b><small>${p.nota?esc(p.nota)+' · ':''}vendido ${fmtDate(m.f)} · en ${dias(p.f)-dias(m.f)} días${m.cli?' · '+esc(S.clis[m.cli]?.n||''):''}</small></div><span class="amt in">${money(m.monto)}</span></li>`
+   :`<li data-sell="${esc(p.id)}" tabindex="0" role="button">${th}<div>${br}<b>${esc(p.n)}</b><small>${p.nota?esc(p.nota)+' · ':''}costó ${money(p.c)} · ${dias(p.f)} días</small></div><button class="ed2" data-ep="${esc(p.id)}" aria-label="Editar"><svg class="ic" aria-hidden="true"><use href="img/iconos.svg#lapiz"/></svg></button></li>`}).join('')}</ul>`}
 V.inventario=R=>{const V=vendidos(),all=arr('prods').filter(p=>p.f),disp=all.filter(p=>!V[p.id]),nv=all.length-disp.length;
   return `<div class="kpis"><div class="kpi"><span>Disponibles</span><b>${disp.length}</b></div><div class="kpi"><span>Invertido en stock</span><b>${money(disp.reduce((t,p)=>t+(p.c||0),0))}</b></div></div>
   <div class="row" style="margin:14px 0 10px"><button class="b" id="addP">+ Producto</button><div><input id="iQ" aria-label="Buscar" placeholder="Buscar" value="${esc(iq)}"></div></div>
@@ -322,7 +323,7 @@ V.inventario=R=>{const V=vendidos(),all=arr('prods').filter(p=>p.f),disp=all.fil
   <div id="iL">${invList()}</div><p class="mut">Toca un producto para venderlo.</p>`};
 V.aliados=R=>{const ms=arr('movs').filter(m=>m.t==='aliado').sort((a,b)=>b.f-a.f),M=R.mes;
   return `<div class="kpis"><div class="kpi"><span>Ganancia aliados del mes</span><b class="in">${money(M.ali)}</b></div><div class="kpi"><span>Ventas del mes</span><b>${M.nA}</b></div></div>
-  <button class="g" id="addA" style="width:100%;margin:14px 0 6px">✦ Nueva venta aliada</button>
+  <button class="g" id="addA" style="width:100%;margin:14px 0 6px">+ Nueva venta aliada</button>
   ${ms.length?`<ul class="list">${ms.map(m=>`<li data-mov="${esc(m.id)}" tabindex="0" role="button"><div><b>${esc(m.n||'Venta aliada')}</b><small>${fmtDate(m.f)} · vendido en ${money(m.monto)}</small></div><span class="amt in">+${money(ganA(m))}</span></li>`).join('')}</ul>`:'<p class="mut">Aún no hay ventas aliadas. Toca el botón para registrar una.</p>'}`};
 V.ventas=R=>{const ms=arr('movs').filter(m=>['venta','gasto','abono','aliado'].includes(m.t)&&(mf==='todo'||m.t===mf)).sort((a,b)=>b.f-a.f);
   return `<div class="seg" role="group" aria-label="Filtro">${[['todo','Todo'],['venta','Ventas'],['aliado','Aliados'],['gasto','Gastos']].map(([k,v])=>`<button data-mf="${k}" aria-pressed="${k===mf}">${v}</button>`).join('')}</div>
@@ -339,7 +340,7 @@ V.ajustes=()=>{const c=cfg();return `<h2 style="margin-top:0">Reparto de la gana
   <p class="mut">El resto se reinvierte.</p>
   <label for="sI">Copias y bolsa por venta</label><input id="sI" inputmode="numeric" value="${c.ins??1000}">
   <p class="mut">Sale de cada venta antes de la ganancia.</p>
-  <h2>✦ Ventas aliadas</h2>
+  <h2>Ventas aliadas</h2>
   <label for="sA">% a gastos fijos</label><input id="sA" inputmode="numeric" value="${c.pctA??20}">
   <p class="mut">Lo demás es ganancia tuya. Nada va a reinversión.</p>
   <h2>Gastos fijos</h2>
@@ -465,7 +466,7 @@ const cliOpts=sel=>`<option value="">Ninguno</option>`+arr('clis').sort((a,b)=>a
 /* ---------- inventario ---------- */
 let prodId=null;
 const MAXF=3;let pFotos=[];
-function pintaFotos(){$('#pPics').innerHTML=pFotos.map((f,i)=>`<span class="ph"><img src="${esc(f)}" alt="Foto ${i+1}"><button type="button" class="x" data-rmf="${i}" aria-label="Quitar foto ${i+1}">✕</button></span>`).join('')+(pFotos.length<MAXF?`<button type="button" class="ghost" id="pPick">📷 ${pFotos.length?'Otra foto':'Foto'}</button>`:'')+`<span class="mut" style="font-size:12px">${pFotos.length}/${MAXF}</span>`;
+function pintaFotos(){$('#pPics').innerHTML=pFotos.map((f,i)=>`<span class="ph"><img src="${esc(f)}" alt="Foto ${i+1}"><button type="button" class="x" data-rmf="${i}" aria-label="Quitar foto ${i+1}">✕</button></span>`).join('')+(pFotos.length<MAXF?`<button type="button" class="ghost" id="pPick"><svg class="ic" aria-hidden="true"><use href="img/iconos.svg#camara"/></svg> ${pFotos.length?'Otra foto':'Foto'}</button>`:'')+`<span class="mut" style="font-size:12px">${pFotos.length}/${MAXF}</span>`;
   const b=$('#pPick');if(b)b.onclick=()=>$('#pFile').click();
   $('#pPics').querySelectorAll('[data-rmf]').forEach(x=>x.onclick=()=>{pFotos.splice(+x.dataset.rmf,1);pintaFotos()})}
 $('#pFile').onchange=async()=>{const all=[...$('#pFile').files],fl=all.slice(0,MAXF-pFotos.length);if(all.length>fl.length)toast('Máximo '+MAXF+' fotos');$('#pFile').value='';
@@ -482,7 +483,7 @@ $('#dProd').onclose=async()=>{const r=$('#dProd').returnValue;
 let cliId=null,abCli=null;
 function openCli(id){cliId=id;const c=S.clis[id]||{};$('#fCli').reset();$('#clT').textContent=id?c.n:'Nuevo cliente';$('#clN').value=c.n||'';$('#clTel').value=c.tel||'';$('#clNo').value=c.nota||'';$('#clDel').style.display=id?'':'none';
   const h=id?arr('movs').filter(m=>(m.t==='venta'||m.t==='aliado')&&m.cli===id).sort((a,b)=>b.f-a.f):[];
-  $('#clH').innerHTML=h.length?`<h2 style="font-size:16px;margin:18px 0 4px">Lo que te ha comprado</h2><ul class="list hist">${h.map(m=>{const ph=fotoMov(m),mb=marcaMov(m);return `<li>${ph?`<img class="th" src="${esc(ph)}" alt="">`:'<span class="th">👕</span>'}<div>${mb?`<span class="brand">${esc(mb)}</span>`:''}<b>${esc(label(m))}</b><small>${fmtDate(m.f)}</small></div><span class="amt">${money(m.monto)}</span></li>`}).join('')}</ul>`:'';
+  $('#clH').innerHTML=h.length?`<h2 style="font-size:16px;margin:18px 0 4px">Lo que te ha comprado</h2><ul class="list hist">${h.map(m=>{const ph=fotoMov(m),mb=marcaMov(m);return `<li>${ph?`<img class="th" src="${esc(ph)}" alt="">`:'<span class="th"><svg class="ic" aria-hidden="true"><use href="img/iconos.svg#prenda"/></svg></span>'}<div>${mb?`<span class="brand">${esc(mb)}</span>`:''}<b>${esc(label(m))}</b><small>${fmtDate(m.f)}</small></div><span class="amt">${money(m.monto)}</span></li>`}).join('')}</ul>`:'';
   $('#dCli').showModal()}
 $('#dCli').onclose=()=>{const r=$('#dCli').returnValue;
   if(r==='del'&&cliId){if(deuda(cliId)>0)return toast('Todavía debe');return confirmar('Se borra el cliente.',()=>del('clis',cliId))}

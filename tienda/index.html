@@ -164,7 +164,7 @@ main.wrap{padding-top:20px}
       <button data-t="disp" class="on">Disponibles</button>
       <button data-t="vend">Vendidos</button>
     </div>
-    <span class="der"><span id="cuenta"></span><button class="envvar" id="envvar">↗ Enviar varias</button></span>
+    <span class="der"><span id="cuenta"></span><button class="envvar" id="envvar"><svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#enviar"/></svg> Enviar varias</button></span>
   </div>
   <div class="filtros">
     <input id="q" type="search" placeholder="Buscar marca o prenda…" autocomplete="off">
@@ -184,7 +184,7 @@ main.wrap{padding-top:20px}
 <footer><div class="wrap">
   <b style="color:var(--ink)">7eloop</b>
   <span>Solo ropa original · Pagos con Nequi y Llaves · Envíos a todo Colombia</span>
-  <a href="#" data-instalar style="font-weight:600;color:var(--brand)">📲 Instalar la app</a>
+  <a href="#" data-instalar style="font-weight:600;color:var(--brand)"><svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#instalar"/></svg> Instalar la app</a>
   <span>¿Vendes ropa americana? <a href="../panel/">Entra como vendedor</a> (beta por invitación)</span>
 </div></footer>
 
@@ -253,7 +253,7 @@ async function compartir(url, titulo, texto) {
 
 function pintarBarra() {
   $('envvar').classList.toggle('on', modoSel);
-  $('envvar').textContent = modoSel ? '✕ Cancelar' : '↗ Enviar varias';
+  $('envvar').innerHTML = modoSel ? '✕ Cancelar' : '<svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#enviar"/></svg> Enviar varias';
   $('barra').classList.toggle('on', sel.size > 0);
   $('barraN').textContent = sel.size === 1 ? '1 prenda seleccionada' : sel.size + ' prendas seleccionadas';
 }
@@ -263,9 +263,9 @@ function pintar() {
   if (SOLO.length) {
     const l = SOLO.map(id => todos.find(p => p.id === id)).filter(Boolean);
     const disp = l.filter(p => p.publicacion !== 'vendida');
-    $('selban').innerHTML = `<section class="selban"><h2>Selección para ti ✦</h2>
+    $('selban').innerHTML = `<section class="selban"><h2>Selección para ti</h2>
       <span>${l.length} ${l.length === 1 ? 'prenda escogida' : 'prendas escogidas'} por ${esc(nomT())}${disp.length < l.length ? ' · algunas ya se vendieron' : ''}</span>
-      <div class="acc">${disp.length ? `<a class="btn wa" target="_blank" rel="noopener" href="${pedir('Hola ' + nomT() + ' 👋 Me interesan estas prendas:\n' + disp.map(p => `• ${p.marca} ${p.nombre}, talla ${p.talla || '—'}, ${fmt(p.precio)}`).join('\n') + '\n' + location.href)}">Pedir ${disp.length > 1 ? 'todas' : ''} por WhatsApp</a>` : ''}
+      <div class="acc">${disp.length ? `<a class="btn wa" target="_blank" rel="noopener" href="${pedir('Hola ' + nomT() + ', me interesan estas prendas:\n' + disp.map(p => `• ${p.marca} ${p.nombre}, talla ${p.talla || '—'}, ${fmt(p.precio)}`).join('\n') + '\n' + location.href)}">Pedir ${disp.length > 1 ? 'todas' : ''} por WhatsApp</a>` : ''}
       <a class="btn l" href="${ruta('')}">Ver toda la tienda</a></div></section>`;
     for (const el of [$('herow'), $('toolbar'), document.querySelector('.filtros')]) el.style.display = 'none';
     $('lista').innerHTML = l.map(tarjeta).join('');
@@ -276,7 +276,7 @@ function pintar() {
     $('herow').style.display = 'none';
     $('selban').innerHTML = `<section class="selban"><h2>${vendedores[DE] ? 'Tienda de ' + esc(vendedores[DE]) : 'Esta tienda no está disponible'}</h2>
       <span>Ropa americana 100% original · Envíos a todo Colombia</span>
-      ${soyDueno ? '<div class="acc"><a class="btn l" href="../panel/?cuentas">💰 Mis cuentas (solo lo ves tú)</a></div>' : ''}
+      ${soyDueno ? '<div class="acc"><a class="btn l" href="../panel/?cuentas"><svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#cartera"/></svg> Mis cuentas (solo lo ves tú)</a></div>' : ''}
       ${T ? '' : `<div class="acc"><a class="btn l" href="${BASE}">Ver toda la tienda 7eloop</a></div>`}</section>`;
   }
   cat = $('cat').value; gen = $('gen').value;
@@ -291,7 +291,7 @@ function pintar() {
   $('lista').innerHTML = l.map(tarjeta).join('');
   $('cuenta').textContent = l.length + (l.length === 1 ? ' prenda' : ' prendas');
   $('vacio').hidden = l.length > 0;
-  $('vacio').textContent = todos.length ? 'No hay prendas con esos filtros.' : 'Muy pronto, nuevas prendas ✦';
+  $('vacio').textContent = todos.length ? 'No hay prendas con esos filtros.' : 'Muy pronto, nuevas prendas';
   pintarBarra();
 }
 
@@ -304,8 +304,8 @@ function abrir(id, push = true) {
   const titulo = `${p.marca} ${p.nombre}`.trim();
   const vendida = p.publicacion === 'vendida';
   $('det').innerHTML = `
-    <div class="bar"><button id="cerrar" aria-label="Cerrar">←</button>
-      <button id="compartir" aria-label="Compartir">↗</button></div>
+    <div class="bar"><button id="cerrar" aria-label="Cerrar"><svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#volver"/></svg></button>
+      <button id="compartir" aria-label="Compartir"><svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#enviar"/></svg></button></div>
     <div class="gal" id="gal">${fotos.map(f => `<img src="${esc(fotoUrl(f))}" alt="${esc(titulo)}">`).join('')}</div>
     ${fotos.length > 1 ? `<div class="dots" id="dots">${fotos.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div>` : ''}
     <div class="dinfo">
@@ -320,7 +320,7 @@ function abrir(id, push = true) {
         ${p.medidas ? `<dt>Medidas</dt><dd>${esc(p.medidas)}</dd>` : ''}
         ${vend ? `<dt>Vendido por</dt><dd>${esc(vend)}</dd>` : ''}
       </dl>
-      ${vendida ? '' : '<button class="btn envlink" id="envlink">↗ Enviar el link de esta prenda</button>'}
+      ${vendida ? '' : '<button class="btn envlink" id="envlink"><svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#enviar"/></svg> Enviar el link de esta prenda</button>'}
       ${vendida ? '<div class="nota">Esta prenda ya se vendió. Mira las <b>disponibles</b>: cada semana llegan piezas nuevas.</div>' : `
       <div class="nota">${p.envio_incluido
         ? '<b style="color:var(--ink)">Envío incluido</b> a todo Colombia.' + (p.negociable ? ' Si negocias el precio, el envío se paga aparte.' : '')
@@ -330,7 +330,7 @@ function abrir(id, push = true) {
     </div>
     ${vendida ? '' : `<div class="acciones">
       ${p.negociable ? '<button class="btn l" id="oferta">Hacer una oferta</button>' : ''}
-      <a class="btn wa" target="_blank" rel="noopener" href="${pedir(`Hola ${nomT()} 👋 Quiero ${p.publicacion === 'apartada' ? 'saber si se libera' : 'comprar'}: ${titulo}, talla ${p.talla || '—'}, de ${fmt(p.precio)}.\n${link}`)}">Pedir por WhatsApp</a>
+      <a class="btn wa" target="_blank" rel="noopener" href="${pedir(`Hola ${nomT()}, quiero ${p.publicacion === 'apartada' ? 'saber si se libera' : 'comprar'}: ${titulo}, talla ${p.talla || '—'}, de ${fmt(p.precio)}.\n${link}`)}">Pedir por WhatsApp</a>
     </div>`}`;
   $('det').classList.add('on'); $('det').scrollTop = 0; document.body.style.overflow = 'hidden';
   if (!push) directo = true;
@@ -343,7 +343,7 @@ function abrir(id, push = true) {
   if (of) of.onclick = () => {
     const v = prompt(`¿Cuánto ofreces por ${titulo}? (precio: ${fmt(p.precio)})`);
     const n = SEVEN.num(v); if (!n) return;
-    window.open(pedir(`Hola ${nomT()} 👋 Quiero hacer una oferta de ${fmt(n)} por: ${titulo}, talla ${p.talla || '—'} (precio ${fmt(p.precio)}).\n${link}`), '_blank');
+    window.open(pedir(`Hola ${nomT()}, quiero hacer una oferta de ${fmt(n)} por: ${titulo}, talla ${p.talla || '—'} (precio ${fmt(p.precio)}).\n${link}`), '_blank');
   };
 }
 function cerrar() { $('det').classList.remove('on'); document.body.style.overflow = ''; }

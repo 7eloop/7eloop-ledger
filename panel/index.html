@@ -89,7 +89,7 @@ dialog::backdrop{background:#1c172680}
 </div></header>
 <div class="wrap" id="dueno" hidden></div>
 <main class="wrap" id="app"></main>
-<div class="pinst"><button class="lk" data-instalar>📲 Instalar el panel como app</button></div>
+<div class="pinst"><button class="lk" data-instalar><svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#instalar"/></svg> Instalar el panel como app</button></div>
 <nav class="tabs" id="nav" hidden></nav>
 <dialog id="dlg"></dialog>
 
@@ -126,7 +126,7 @@ function barraDueno() {
   d.hidden = !esAdmin() || !otros.length || vista === 'admin'; if (d.hidden) return;
   d.innerHTML = `<div class="card dueno${esMio() ? '' : ' otro'}"><label for="selDueno">${esMio() ? 'Inventario de' : 'Estás manejando el inventario de'}</label>
     <select id="selDueno">${[{id: yo.id, nombre: perfil.nombre + ' (tú)'}, ...otros].map(v => `<option value="${v.id}"${v.id === dueno ? ' selected' : ''}>${esc(v.nombre || 'Sin nombre')}</option>`).join('')}</select>
-    ${esMio() || esPend() ? '' : `<button class="btn" id="verComo">${vista === 'cuentas' ? '← Volver a sus prendas' : '👁 Ver sus cuentas, como las ve él'}</button>`}</div>`;
+    ${esMio() || esPend() ? '' : `<button class="btn" id="verComo">${vista === 'cuentas' ? '<svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#volver"/></svg> Volver a sus prendas' : '<svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#ojo"/></svg> Ver sus cuentas, como las ve él'}</button>`}</div>`;
   if ($('verComo')) $('verComo').onclick = () => { vista = vista === 'cuentas' ? 'prendas' : 'cuentas'; pintar(); };
   $('selDueno').onchange = e => cambiarDueno(e.target.value);
 }
@@ -179,8 +179,8 @@ function formAliado() {
       const nuevo = vendedores.find(v => v.id === data.user.id);
       if (!nuevo) { await db.from('invitaciones').delete().eq('codigo', cod).is('usada_por', null); throw new Error('Ese correo ya tiene cuenta. Usa otro.'); }
       let pasadas = 0, malPaso = ''; try { pasadas = await pasarPendientes(nuevo.id, nombre); } catch (er) { console.error(er); malPaso = er.message; }
-      const msg = `Hola 👋 Ya tienes tu tienda en 7eloop.\n\nEntra aquí: ${location.origin + location.pathname}\nCorreo: ${email}\nContraseña: ${clave}\n\nTu página: ${linkTienda(nuevo.id)}`;
-      dlg.innerHTML = `<h2>¡Listo! ✦</h2><p>La cuenta de <b>${esc(nombre)}</b> ya está creada.${pasadas ? ` Le pasé ${pasadas} ${pasadas === 1 ? 'prenda' : 'prendas'}.` : ''}</p>${malPaso ? `<p class="err">No pude pasarle todas las prendas: ${esc(malPaso)}</p>` : ''}
+      const msg = `Hola, ya tienes tu tienda en 7eloop.\n\nEntra aquí: ${location.origin + location.pathname}\nCorreo: ${email}\nContraseña: ${clave}\n\nTu página: ${linkTienda(nuevo.id)}`;
+      dlg.innerHTML = `<h2>¡Listo!</h2><p>La cuenta de <b>${esc(nombre)}</b> ya está creada.${pasadas ? ` Le pasé ${pasadas} ${pasadas === 1 ? 'prenda' : 'prendas'}.` : ''}</p>${malPaso ? `<p class="err">No pude pasarle todas las prendas: ${esc(malPaso)}</p>` : ''}
         <div class="card small" style="white-space:pre-wrap;word-break:break-word;margin:12px 0">${esc(msg)}</div>
         <p class="small" style="color:var(--red)">Copia este mensaje ahora: la contraseña no se vuelve a mostrar.</p>
         <div class="alis" style="margin-top:12px"><button class="btn" id="copAl">Copiar mensaje para él</button><button class="btn p" id="subAl">${pasadas ? 'Ver sus prendas' : 'Subir su primera prenda'}</button></div>`;
@@ -251,10 +251,10 @@ async function arrancar() {
   $('salir').hidden = false;
   if (!esAdmin()) document.querySelector('a[href^="../tienda/"]').href = '../tienda/?v=' + yo.id;
   // El aliado ve algo muy básico: sus prendas y sus cuentas. El admin ve todo.
-  const tabs = esAdmin() ? [['prendas', '👕', 'Prendas'], ['ventas', '💸', 'Ventas'], ['gastos', '🧾', 'Gastos'], ['resumen', '📊', 'Resumen']] : [['prendas', '👕', 'Mis prendas'], ['cuentas', '💰', 'Mis cuentas']];
+  const tabs = esAdmin() ? [['prendas', 'prenda', 'Prendas'], ['ventas', 'ventas', 'Ventas'], ['gastos', 'recibo', 'Gastos'], ['resumen', 'barras', 'Resumen']] : [['prendas', 'prenda', 'Mis prendas'], ['cuentas', 'cartera', 'Mis cuentas']];
   if (!esAdmin() && /[?&]cuentas/.test(location.search)) vista = 'cuentas';
-  if (esAdmin()) tabs.push(['admin', '⚙️', 'Admin']);
-  $('nav').innerHTML = tabs.map(([k, i, t]) => `<button data-v="${k}"><b>${i}</b>${t}</button>`).join('');
+  if (esAdmin()) tabs.push(['admin', 'ajustes', 'Admin']);
+  $('nav').innerHTML = tabs.map(([k, i, t]) => `<button data-v="${k}"><b><svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#${i}"/></svg></b>${t}</button>`).join('');
   $('nav').hidden = false;
   $('nav').onclick = e => { const b = e.target.closest('button'); if (b) { vista = b.dataset.v; pintar(); } };
   dueno = yo.id;
@@ -445,7 +445,7 @@ function itemPrenda(p, admin = false) {
         ${p.publicacion === 'disponible' ? `<button class="btn s" data-a="apartar" data-id="${p.id}">Apartar</button>` : ''}
         ${p.publicacion === 'apartada' ? `<button class="btn s" data-a="liberar" data-id="${p.id}">Liberar</button>` : ''}
         ${['disponible', 'apartada'].includes(p.publicacion) ? `<button class="btn s p" data-a="vender" data-id="${p.id}">Vender</button>` : ''}
-        ${['disponible', 'apartada'].includes(p.publicacion) ? `<button class="btn s" data-a="link" data-id="${p.id}">↗ Link</button>` : ''}
+        ${['disponible', 'apartada'].includes(p.publicacion) ? `<button class="btn s" data-a="link" data-id="${p.id}"><svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#enviar"/></svg> Link</button>` : ''}
         ${p.publicacion !== 'vendida' ? `<button class="btn s l" data-a="borrar" data-id="${p.id}">Eliminar</button>` : ''}`}
       </div></div></div>`;
 }
@@ -456,9 +456,9 @@ function vPrendas() {
   const vend = prendas.filter(p => p.publicacion === 'vendida');
   const rech = prendas.filter(p => p.publicacion === 'rechazada');
   app.innerHTML = `${esAdmin() ? '<div class="subir"><button class="btn p" id="nueva">+ Subir prenda de mi stock</button><button class="btn al" id="nuevaAl">+ Subir prenda de aliado</button></div>' : ''}
-    <h2>${esMio() ? 'Mis prendas' : 'Prendas de ' + esc(nomDe(dueno))} <span style="display:flex;gap:6px"><button class="btn s l" id="envvar">${modoEnv ? '✕ Cancelar' : '↗ Enviar varias'}</button>${esAdmin() ? '' : '<button class="btn p s" id="nueva">+ Subir prenda</button>'}</span></h2>
+    <h2>${esMio() ? 'Mis prendas' : 'Prendas de ' + esc(nomDe(dueno))} <span style="display:flex;gap:6px"><button class="btn s l" id="envvar">${modoEnv ? '✕ Cancelar' : '<svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#enviar"/></svg> Enviar varias'}</button>${esAdmin() ? '' : '<button class="btn p s" id="nueva">+ Subir prenda</button>'}</span></h2>
     ${modoEnv ? '<p class="small" style="margin:-4px 0 10px;color:var(--brand)">Toca las prendas que le quieres enviar al cliente.</p>' : ''}
-    <p class="small mut" style="margin-bottom:12px">${stock.length} en stock · ${esPend() ? 'ya salen en la tienda. Mientras creas su cuenta dicen "Vendido por ' + esc(perfil.nombre) + '".' : !esMio() ? 'lo que subas aquí sale en la tienda a nombre de ' + esc(nomDe(dueno)) + '.' : esAdmin() ? 'tus prendas salen publicadas al instante.' : 'cada prenda nueva pasa por revisión de 7eloop antes de salir en la tienda.'}${esPend() ? ' <button class="lk" id="crearCta">Crear su cuenta</button>' : esAdmin() && esMio() ? '' : ` <button class="lk" id="miTienda">↗ Link de ${esMio() ? 'mi' : 'su'} tienda</button>`}</p>
+    <p class="small mut" style="margin-bottom:12px">${stock.length} en stock · ${esPend() ? 'ya salen en la tienda. Mientras creas su cuenta dicen "Vendido por ' + esc(perfil.nombre) + '".' : !esMio() ? 'lo que subas aquí sale en la tienda a nombre de ' + esc(nomDe(dueno)) + '.' : esAdmin() ? 'tus prendas salen publicadas al instante.' : 'cada prenda nueva pasa por revisión de 7eloop antes de salir en la tienda.'}${esPend() ? ' <button class="lk" id="crearCta">Crear su cuenta</button>' : esAdmin() && esMio() ? '' : ` <button class="lk" id="miTienda"><svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#enviar"/></svg> Link de ${esMio() ? 'mi' : 'su'} tienda</button>`}</p>
     ${stock.map(p => itemPrenda(p)).join('') || `<div class="vacio">${esMio() ? 'Todavía no tienes prendas' : 'Todavía no hay prendas de este aliado'}. Toca <b>${!esAdmin() ? '+ Subir prenda' : esMio() ? '+ Subir prenda de mi stock' : '+ Subir prenda de aliado'}</b>.</div>`}
     ${rech.length ? `<h2 style="margin-top:20px">Rechazadas</h2><p class="small mut" style="margin-bottom:10px">Revisa las fotos o los datos y vuelve a subirlas.</p>${rech.map(p => itemPrenda(p)).join('')}` : ''}
     ${vend.length ? `<h2 style="margin-top:20px">Vendidas</h2>${vend.slice(0, 30).map(p => itemPrenda(p)).join('')}` : ''}`;
@@ -648,7 +648,7 @@ function formVenta(p) {
         cliente_nombre: (f.get('cn') || '').trim() || null, cliente_tel: (f.get('ct') || '').trim() || null});
       if (e1) throw e1;
       const {error: e2} = await SEVEN.sinPV(c => db.from('productos').update(c).eq('id', p.id), {publicacion: 'vendida', precio_vendido: num(f.get('precio')) || null}); if (e2) throw e2;
-      dlg.close(); await cargar(); pintar(); aviso('¡Venta registrada! 🎉');
+      dlg.close(); await cargar(); pintar(); aviso('¡Venta registrada!');
     } catch (er) { $('ok').disabled = false; $('err').textContent = er.message; }
   };
 }
@@ -776,7 +776,7 @@ async function vAdmin() {
     <h2>Vendedores</h2>
     ${c.data.map(v => `<div class="it"><div class="tx"><div class="nm">${esc(v.nombre || 'Sin nombre')} ${v.rol === 'admin' ? '<span class="tag">admin</span>' : ''}</div>
       <div class="small mut">${v.activo ? 'Activo' : 'Suspendido'} · desde ${fecha(v.creado)}</div>
-      ${v.rol === 'admin' ? '' : `<div class="ac">${v.activo ? `<button class="btn s p" data-inv="${v.id}">Manejar inventario</button><button class="btn s" data-tda="${v.id}">↗ Su tienda</button>` : ''}<button class="btn s l" data-act="${v.id}" data-on="${v.activo ? 0 : 1}">${v.activo ? 'Suspender' : 'Reactivar'}</button></div>`}</div></div>`).join('')}`;
+      ${v.rol === 'admin' ? '' : `<div class="ac">${v.activo ? `<button class="btn s p" data-inv="${v.id}">Manejar inventario</button><button class="btn s" data-tda="${v.id}"><svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#enviar"/></svg> Su tienda</button>` : ''}<button class="btn s l" data-act="${v.id}" data-on="${v.activo ? 0 : 1}">${v.activo ? 'Suspender' : 'Reactivar'}</button></div>`}</div></div>`).join('')}`;
   $('inv').onclick = async () => {
     const nota = prompt('¿Para quién es esta invitación? (ej: nombre de tu amigo)') ?? '';
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let cod = '7E-';
@@ -790,7 +790,7 @@ async function vAdmin() {
     if (t.dataset.inv) return cambiarDueno(t.dataset.inv);
     if (t.dataset.tda) return compartirTienda(t.dataset.tda);
     if (t.dataset.copy) {
-      const m = `Hola 👋 Te invito a vender en 7eloop (beta). Entra a ${link}, toca "Crea tu cuenta" y usa este código: ${t.dataset.copy}`;
+      const m = `Hola, te invito a vender en 7eloop (beta). Entra a ${link}, toca "Crea tu cuenta" y usa este código: ${t.dataset.copy}`;
       try { await navigator.clipboard.writeText(m); aviso('Mensaje copiado: pégalo en WhatsApp'); } catch { prompt('Copia este mensaje:', m); }
     }
     if (t.dataset.delinv && confirm('¿Borrar esta invitación?')) { const {error} = await db.from('invitaciones').delete().eq('codigo', t.dataset.delinv); if (error) return falla(error); vAdmin(); }
