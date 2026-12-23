@@ -66,6 +66,7 @@ dialog::backdrop{background:#1c172680}
 .gt{background:var(--brand);border-color:var(--brand);color:#fff}.gt .v{font-size:32px;font-weight:700;margin:2px 0 4px}
 .cu{margin-bottom:10px}.cu .nm{font-weight:600;margin-bottom:10px}.cta{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.cta span{display:block;font-size:12px;color:var(--mut)}.cta b{font-size:15px}.cta .pos{color:var(--green)}.cta .neg{color:var(--red)}
 .pie{display:flex;justify-content:space-between;margin-top:10px}
+#verComo{width:100%;margin-top:10px;background:#fff;color:var(--brand);border-color:#fff}
 </style>
 </head>
 <body>
@@ -112,13 +113,15 @@ function barraDueno() {
   if (nPend || esPend()) otros.push({id: PEND, nombre: 'Aliado sin cuenta todavía'});
   d.hidden = !esAdmin() || !otros.length || vista === 'admin'; if (d.hidden) return;
   d.innerHTML = `<div class="card dueno${esMio() ? '' : ' otro'}"><label for="selDueno">${esMio() ? 'Inventario de' : 'Estás manejando el inventario de'}</label>
-    <select id="selDueno">${[{id: yo.id, nombre: perfil.nombre + ' (tú)'}, ...otros].map(v => `<option value="${v.id}"${v.id === dueno ? ' selected' : ''}>${esc(v.nombre || 'Sin nombre')}</option>`).join('')}</select></div>`;
+    <select id="selDueno">${[{id: yo.id, nombre: perfil.nombre + ' (tú)'}, ...otros].map(v => `<option value="${v.id}"${v.id === dueno ? ' selected' : ''}>${esc(v.nombre || 'Sin nombre')}</option>`).join('')}</select>
+    ${esMio() || esPend() ? '' : `<button class="btn" id="verComo">${vista === 'cuentas' ? '← Volver a sus prendas' : '👁 Ver sus cuentas, como las ve él'}</button>`}</div>`;
+  if ($('verComo')) $('verComo').onclick = () => { vista = vista === 'cuentas' ? 'prendas' : 'cuentas'; pintar(); };
   $('selDueno').onchange = e => cambiarDueno(e.target.value);
 }
 async function cambiarDueno(id) {
   const antes = dueno; dueno = id; modoEnv = false; envSel.clear(); app.innerHTML = '<div class="vacio">Cargando…</div>';
   try { await cargar(); } catch (er) { dueno = antes; falla(er); }
-  if (vista === 'admin') vista = 'prendas';
+  if (vista === 'admin' || (vista === 'cuentas' && esAdmin() && (esMio() || esPend()))) vista = 'prendas';
   pintar();
 }
 // Subir una prenda de un aliado: se escoge quién es, o se crea su cuenta ahí mismo.
