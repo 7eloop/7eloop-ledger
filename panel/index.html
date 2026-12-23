@@ -102,7 +102,7 @@ dialog::backdrop{background:#1c172680}
 const {db, CATEGORIAS, GENEROS, ESTADOS, fmt, esc, num, etiqueta, fotoUrl, prepararFoto} = SEVEN;
 const $ = id => document.getElementById(id);
 const app = $('app'), dlg = $('dlg');
-// Dentro de la app de un aliado (offwear/): ?app=<su id>. Solo sus prendas y su ledger; las pestañas las pone la app.
+// Dentro de la app de un aliado (socio/): ?app=<su id>. Solo sus prendas y su ledger; las pestañas las pone la app.
 const SOLO = new URLSearchParams(location.search).get('app');
 if (SOLO) document.documentElement.classList.add('solo');
 let yo = null, perfil = null, vista = SOLO && /[?&]cuentas/.test(location.search) ? 'cuentas' : 'prendas';
@@ -111,7 +111,9 @@ let prendas = [], costos = {}, ventas = [], gastos = [];
 function aviso(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 2400); }
 function falla(e) { console.error(e); aviso('Algo falló: ' + (e?.message || e)); }
 const esAdmin = () => perfil?.rol === 'admin';
-const DIRECTOS = ['1a400b71-f8da-4025-b2ba-1cb001c5a491'], directo = () => DIRECTOS.includes(yo.id);   // offwear publica sin revisión (la regla real está en la base de datos)
+// El socio vende como 7eloop en todo lado. Solo el admin lo ve como "Tu socio", para distinguir los dos inventarios.
+const conNombre = vs => (vs || []).map(v => DIRECTOS.includes(v.id) ? {...v, nombre: 'Tu socio'} : v);
+const DIRECTOS = ['1a400b71-f8da-4025-b2ba-1cb001c5a491'], directo = () => DIRECTOS.includes(yo.id);   // el socio publica sin revisión (la regla real está en la base de datos)
 // El admin puede manejar el inventario de otro vendedor. `dueno` es de quién son las prendas que se ven y se suben.
 let dueno = null, vendedores = [];
 const esMio = () => dueno === yo.id;
@@ -124,7 +126,7 @@ const miV = () => esAdmin() ? '' : 'v=' + yo.id + '&';
 const linkTienda = id => new URL('../tienda/?v=' + id, location.href).href;
 async function compartirTienda(id) {
   const url = linkTienda(id);
-  try { if (navigator.share) await navigator.share({title: '7eloop', text: `Tienda de ${id === yo.id ? perfil.nombre : nomDe(id)} en 7eloop`, url}); else { await navigator.clipboard.writeText(url); aviso('Link de la tienda copiado'); } } catch {}
+  try { if (navigator.share) await navigator.share({title: '7eloop', text: DIRECTOS.includes(id) ? 'Mira el catálogo de 7eloop: ropa americana 100% original' : `Tienda de ${id === yo.id ? perfil.nombre : nomDe(id)} en 7eloop`, url}); else { await navigator.clipboard.writeText(url); aviso('Link de la tienda copiado'); } } catch {}
 }
 function barraDueno() {
   const d = $('dueno'), otros = vendedores.filter(v => v.activo && v.id !== yo.id);
@@ -181,7 +183,7 @@ function formAliado() {
       const tmp = supabase.createClient(db.supabaseUrl, db.supabaseKey, {auth: {persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'seven-tmp'}});
       const {data, error} = await tmp.auth.signUp({email, password: clave, options: {data: {nombre, invitacion: cod}}});
       if (error || !data.user) { await db.from('invitaciones').delete().eq('codigo', cod); throw error || new Error('No se pudo crear la cuenta'); }
-      const {data: vs, error: e2} = await db.from('perfiles').select('id,nombre,rol,activo').order('creado'); if (e2) throw e2; vendedores = vs;
+      const {data: vs, error: e2} = await db.from('perfiles').select('id,nombre,rol,activo').order('creado'); if (e2) throw e2; vendedores = conNombre(vs);
       const nuevo = vendedores.find(v => v.id === data.user.id);
       if (!nuevo) { await db.from('invitaciones').delete().eq('codigo', cod).is('usada_por', null); throw new Error('Ese correo ya tiene cuenta. Usa otro.'); }
       let pasadas = 0, malPaso = ''; try { pasadas = await pasarPendientes(nuevo.id, nombre); } catch (er) { console.error(er); malPaso = er.message; }
@@ -250,7 +252,7 @@ async function arrancar() {
   if (!session) return pantallaAuth(/[?&]registro/.test(location.search) ? 'registro' : 'entrar');
   yo = session.user;
   const {data: p} = await db.from('perfiles').select('*').eq('id', yo.id).maybeSingle();
-  perfil = p;
+  perfil = p && DIRECTOS.includes(p.id) ? {...p, nombre: '7eloop'} : p;
   if (!perfil) { app.innerHTML = '<div class="vacio">Tu cuenta no tiene perfil. Escríbele a 7eloop.</div>'; return; }
   if (!perfil.activo) { app.innerHTML = '<div class="vacio">Tu cuenta está suspendida. Escríbele a 7eloop.</div>'; $('salir').hidden = false; return; }
   $('quien').textContent = perfil.nombre + (esAdmin() ? ' · admin' : '');
@@ -264,7 +266,7 @@ async function arrancar() {
   $('nav').hidden = false;
   $('nav').onclick = e => { const b = e.target.closest('button'); if (b) { vista = b.dataset.v; pintar(); } };
   dueno = yo.id;
-  if (esAdmin()) { const {data: vs} = await db.from('perfiles').select('id,nombre,rol,activo').order('creado'); vendedores = vs || []; }
+  if (esAdmin()) { const {data: vs} = await db.from('perfiles').select('id,nombre,rol,activo').order('creado'); vendedores = conNombre(vs); }
   if (SOLO && esAdmin() && vendedores.some(v => v.id === SOLO)) dueno = SOLO;   // el admin mirando la app del aliado
   await cargar(); pintar();
   if (await migrarMapa()) { await cargar(); pintar(); }
@@ -799,7 +801,7 @@ async function vAdmin() {
       ${i.usada_por ? '' : `<div class="ac"><button class="btn s" data-copy="${esc(i.codigo)}">Copiar mensaje</button><button class="btn s l" data-delinv="${esc(i.codigo)}">Borrar</button></div>`}</div></div>`).join('') || '<div class="card mut small">Crea un código para invitar a un vendedor.</div>'}
     <div class="sep"></div>
     <h2>Vendedores</h2>
-    ${c.data.map(v => `<div class="it"><div class="tx"><div class="nm">${esc(v.nombre || 'Sin nombre')} ${v.rol === 'admin' ? '<span class="tag">admin</span>' : ''}</div>
+    ${conNombre(c.data).map(v => `<div class="it"><div class="tx"><div class="nm">${esc(v.nombre || 'Sin nombre')} ${v.rol === 'admin' ? '<span class="tag">admin</span>' : ''}</div>
       <div class="small mut">${v.activo ? 'Activo' : 'Suspendido'} · desde ${fecha(v.creado)}</div>
       ${v.rol === 'admin' ? '' : `<div class="ac">${v.activo ? `<button class="btn s p" data-inv="${v.id}">Manejar inventario</button><button class="btn s" data-tda="${v.id}"><svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#enviar"/></svg> Su tienda</button>` : ''}<button class="btn s l" data-act="${v.id}" data-on="${v.activo ? 0 : 1}">${v.activo ? 'Suspender' : 'Reactivar'}</button></div>`}</div></div>`).join('')}`;
   $('inv').onclick = async () => {

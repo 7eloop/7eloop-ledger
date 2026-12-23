@@ -16,9 +16,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="7eloop">
 <script>
-// La tienda de cada aliado se instala como su propia app.
-const APPS = {'1a400b71-f8da-4025-b2ba-1cb001c5a491': 'offwear'}, APP = APPS[new URLSearchParams(location.search).get('v')];
-if (APP) { document.querySelector('link[rel="manifest"]').href = APP + '.webmanifest'; document.querySelector('meta[name="apple-mobile-web-app-title"]').content = APP; }
+// El catálogo del socio se instala con su propio link, también como 7eloop.
+const APPS = {'1a400b71-f8da-4025-b2ba-1cb001c5a491': 'catalogo'}, APP = APPS[new URLSearchParams(location.search).get('v')];
+if (APP) { document.querySelector('link[rel="manifest"]').href = APP + '.webmanifest'; }
 </script>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../lib/estilo.css">
@@ -208,7 +208,7 @@ const DE = params.get('v') || '';   // ?v=id → la tienda de ese vendedor
 // Tiendas compartidas: muestran lo del aliado más lo de los vendedores en `con`, y todo pide a su WhatsApp.
 const PRINCIPAL = 'f3901254-9ce9-451a-b5d3-07dda1de7640'; // 7eloop
 const TIENDAS = {
-  '1a400b71-f8da-4025-b2ba-1cb001c5a491': {wa: '573133546483', con: [PRINCIPAL]} // offwear
+  '1a400b71-f8da-4025-b2ba-1cb001c5a491': {wa: '573133546483', con: [PRINCIPAL]} // el socio: vende como 7eloop, con su WhatsApp
 };
 const T = TIENDAS[DE];
 let soyDueno = false;   // el vendedor con sesión abierta en este celular, viendo su propia tienda
@@ -275,7 +275,9 @@ function pintar() {
     $('vacio').hidden = l.length > 0; $('vacio').textContent = 'Estas prendas ya no están disponibles.';
     return pintarBarra();
   }
-  if (DE) {
+  if (T) {   // misma tienda 7eloop, solo cambia a quién le llega el pedido
+    $('selban').innerHTML = soyDueno ? '<div class="solonav" style="margin-top:16px"><a class="btn l" href="../panel/?cuentas"><svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#cartera"/></svg> Mis cuentas (solo lo ves tú)</a></div>' : '';
+  } else if (DE) {
     $('herow').style.display = 'none';
     $('selban').innerHTML = `<section class="selban"><h2>${vendedores[DE] ? 'Tienda de ' + esc(vendedores[DE]) : 'Esta tienda no está disponible'}</h2>
       <span>Ropa americana 100% original · Envíos a todo Colombia</span>
@@ -389,7 +391,7 @@ async function cargar() {
   ]);
   if (error) { $('vacio').hidden = false; $('vacio').textContent = 'No pudimos cargar la tienda. Intenta de nuevo en un momento.'; return; }
   todos = ps || [];
-  (vs || []).forEach(v => { if (v.nombre) vendedores[v.id] = v.nombre; });
+  (vs || []).forEach(v => { if (v.nombre) vendedores[v.id] = TIENDAS[v.id] ? '7eloop' : v.nombre; });
   pintar();
   const id = new URLSearchParams(location.search).get('p'); if (id) abrir(id, false);
 }

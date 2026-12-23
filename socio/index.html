@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>7eloop</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#7039C8">
+<link rel="icon" type="image/png" href="../img/favicon.png">
+<link rel="apple-touch-icon" href="../img/app-192.png">
+<link rel="manifest" href="app.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="7eloop">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../lib/estilo.css">
+<style>
+html,body{height:100%;overflow:hidden}
+body{display:flex;background:var(--brand);height:100dvh;padding-top:env(safe-area-inset-top)}
+.rail{flex:none;width:96px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px calc(14px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));background:var(--brand);border-right:1px solid #ffffff2e;box-sizing:content-box;width:80px}
+.rail img{width:44px;height:44px;margin-bottom:10px}
+.rail button{width:100%;border:0;border-radius:16px;background:transparent;color:#fff;font:600 12.5px/1.3 Poppins,system-ui,sans-serif;padding:10px 4px;cursor:pointer}
+.rail button b{display:block;font-size:22px;line-height:1.3;font-weight:400}
+.rail button[aria-current=true]{background:#fff;color:var(--brand)}
+.rail button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.rail .sp{flex:1}
+.rail .in{font-size:11px;opacity:.9}
+#vista{flex:1;min-width:0;min-height:0;position:relative;background:#fff}
+#vista iframe{position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden}
+#vista iframe.on{visibility:visible}
+@media (orientation:portrait){
+  body{flex-direction:column}
+  .rail{width:auto;flex-direction:row;padding:8px 12px;gap:6px;border:0;border-bottom:1px solid #ffffff2e}
+  .rail img,.rail .sp{display:none}
+  .rail button{padding:8px 4px;border-radius:12px}.rail button b{display:inline;font-size:15px;margin-right:4px}
+  .rail .in{width:auto}
+}
+</style>
+</head>
+<body>
+<nav class="rail" id="rail" aria-label="Secciones">
+  <img src="../img/marca-agua.png" alt="7eloop">
+  <button data-v="prendas"><b><svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#prenda"/></svg></b>Prendas</button>
+  <button data-v="cuentas"><b><svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#cartera"/></svg></b>Ledger</button>
+  <button data-v="tienda"><b><svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#bolsa"/></svg></b>Tienda</button>
+  <div class="sp"></div>
+  <button class="in" data-instalar><b><svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#instalar"/></svg></b>Instalar</button>
+</nav>
+<main id="vista"></main>
+<script src="../lib/app.js"></script>
+<script>
+// La app del socio: sus prendas, su ledger y su tienda. La base de datos solo le entrega lo suyo.
+const YO = '1a400b71-f8da-4025-b2ba-1cb001c5a491', LLAVE = 'seven.socio.vista';
+const SEC = {prendas: 'panel', cuentas: 'panel', tienda: 'tienda'}, DIR = {panel: v => '../panel/?app=' + YO + (v === 'cuentas' ? '&cuentas' : ''), tienda: () => '../tienda/?v=' + YO};
+const marcos = {}, rail = document.getElementById('rail'); let actual = '';
+function mostrar(v, url) {
+  if (!SEC[v]) v = 'prendas';
+  const m = SEC[v]; let f = marcos[m];
+  if (!f) {
+    f = marcos[m] = document.createElement('iframe'); f.title = m; f.allow = 'clipboard-write; web-share';
+    f.onload = () => preparar(f, m); f.src = url || DIR[m](v); document.getElementById('vista').append(f);
+  } else if (url) f.contentWindow.location.href = url;
+  else if (m === 'panel') f.contentWindow.dispatchEvent(new CustomEvent('seven:vista', {detail: v}));
+  else f.contentWindow.dispatchEvent(new Event('seven:ver'));
+  for (const k in marcos) marcos[k].classList.toggle('on', k === m);
+  for (const b of rail.querySelectorAll('[data-v]')) b.setAttribute('aria-current', b.dataset.v === v);
+  actual = v; try { localStorage.setItem(LLAVE, v); } catch {}
+}
+// Los links entre su panel y su tienda cambian de pestaña en vez de abrir otra ventana.
+function preparar(f, m) {
+  f.contentDocument.addEventListener('click', e => {
+    const a = e.target.closest?.('a[href]'); if (!a) return;
+    const u = new URL(a.href, f.contentWindow.location.href); if (u.origin !== location.origin) return;
+    const s = /\/panel\//.test(u.pathname) ? 'panel' : /\/tienda\//.test(u.pathname) ? 'tienda' : '';
+    if (!s || s === m) return;
+    e.preventDefault(); if (s === 'panel') mostrar(u.searchParams.has('cuentas') ? 'cuentas' : 'prendas'); else mostrar('tienda', u.searchParams.has('p') ? u.href : '');
+  }, true);
+}
+rail.onclick = e => { const b = e.target.closest('[data-v]'); if (b) mostrar(b.dataset.v); };
+let inicio = 'prendas'; try { inicio = localStorage.getItem(LLAVE) || inicio; } catch {}
+mostrar(inicio);
+</script>
+</body>
+</html>

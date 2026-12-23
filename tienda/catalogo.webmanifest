@@ -1,9 +1,9 @@
 {
- "id": "./",
- "name": "offwear",
- "short_name": "offwear",
- "description": "Tus prendas, tu ledger y tu tienda",
- "start_url": "./",
+ "id": "./?v=1a400b71-f8da-4025-b2ba-1cb001c5a491",
+ "name": "7eloop",
+ "short_name": "7eloop",
+ "description": "Ropa americana original en 7eloop",
+ "start_url": "./?v=1a400b71-f8da-4025-b2ba-1cb001c5a491",
  "lang": "es",
  "scope": "./",
  "display": "standalone",
@@ -12,17 +12,17 @@
  "theme_color": "#7039C8",
  "icons": [
   {
-   "src": "../img/offwear-192.png",
+   "src": "../img/app-192.png",
    "sizes": "192x192",
    "type": "image/png"
   },
   {
-   "src": "../img/offwear-512.png",
+   "src": "../img/app-512.png",
    "sizes": "512x512",
    "type": "image/png"
   },
   {
-   "src": "../img/offwear-mask.png",
+   "src": "../img/app-mask.png",
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "maskable"

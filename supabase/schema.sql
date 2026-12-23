@@ -266,7 +266,7 @@ create trigger ledger_hora before insert or update on public.ledger_datos
   for each row execute function public.ledger_hora();
 notify pgrst, 'reload schema';
 
--- Las prendas de offwear salen de una en la tienda. Los demás vendedores siguen pasando por revisión.
+-- Las prendas del socio salen de una en la tienda. Los demás vendedores siguen pasando por revisión.
 create or replace function public.proteger_producto() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare directo boolean := auth.uid() = '1a400b71-f8da-4025-b2ba-1cb001c5a491';
