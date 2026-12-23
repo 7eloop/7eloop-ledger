@@ -348,7 +348,7 @@ function cardVincular() {
     <button class="btn p" id="guardarLigas" style="width:100%;margin-top:6px">Guardar vínculos</button></div>`;
 }
 async function sincronizarTienda(silencio) {
-  try { const r = await SEVEN.sincronizar(); if (r && r.traidas && !r.cambios) { await cargar(); if (!dlg.open) pintar(); }
+  try { const r = await SEVEN.sincronizar(); if (r && (r.traidas || r.nube?.bajadas) && !r.cambios) { await cargar(); if (!dlg.open) pintar(); }
     if (r && r.cambios) { await cargar(); pintar(); aviso(`Tienda actualizada con la ledger: ${r.cambios} ${r.cambios === 1 ? 'prenda' : 'prendas'}`); } else if (!silencio && r) aviso(`Ledger y tienda al día · ${r.vinculadas} prendas conectadas`); }
   catch (er) { console.warn(er); }
 }
