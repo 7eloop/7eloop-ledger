@@ -112,6 +112,7 @@ dialog h3{margin:0 0 4px;font-size:22px}
   <div class="hero h2"><div><span>Dinero en stock · <em id="hN" style="font-style:normal">0 prendas</em></span><b id="hStk">$0</b></div><div class="hb"><span>Ganancia neta</span><b id="hCaja">$0</b><span>Ganancia bruta del mes</span><b id="hBru">$0</b></div></div>
   <nav id="nav"><button data-v="inicio">Inicio</button><button data-v="inventario">Inventario</button><button data-v="aliados">Aliados</button><button data-v="ventas">Historial</button><button data-v="clientes">Clientes</button><button data-v="calculadora">Calcular</button><button data-v="ajustes">Ajustes</button></nav>
 </div></header>
+<div class="wrap" id="sinLed" hidden style="padding:16px 16px 0"><div class="sob tg" style="margin:0"><b>En este equipo la ledger está vacía</b><div class="mut">Tus números viven en el equipo donde siempre la usas. No registres ventas aquí: hazlo en Admin, y le llegan solas a tu ledger.</div></div></div>
 <main class="wrap" id="main"></main>
 <div class="fab"><button class="g" id="bVenta">+ Venta</button><button class="a" id="bAli"><svg class="ic" aria-hidden="true"><use href="img/iconos.svg#aliados"/></svg> Aliado</button><button class="k" id="bGasto">− Gasto</button></div>
 
@@ -208,7 +209,8 @@ const sobBy=id=>cfg().sobres.find(s=>s.id===id);
 
 /* ---------- guardado ---------- */
 const LS='micaja.v1';
-const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){toast('No se guardó: este equipo no tiene espacio. Baja una copia en Ajustes');console.error(e)}};
+const releer=()=>{if(mode==='db')return;try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){for(const k in S)S[k]=d[k]||{};render()}}catch(e){}};
 const loadLocal=()=>{try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d)for(const k in S)Object.assign(S[k],d[k]||{})}catch(e){}};
 async function put(k,o){S[k][o.id]=o;render();if(mode==='db'){try{await db.doc(base+k+'/'+o.id).set(JSON.parse(JSON.stringify(o)))}catch(e){toast('No se pudo guardar')}}else saveLocal()}
 async function del(k,id){delete S[k][id];render();if(mode==='db'){try{await db.doc(base+k+'/'+id).delete()}catch(e){toast('No se pudo borrar')}}else saveLocal()}
@@ -353,7 +355,7 @@ V.ajustes=()=>{const c=cfg();return `<h2 style="margin-top:0">Reparto de la gana
   <h2>Datos</h2><button class="ghost out" id="wipe">Borrar todos los movimientos</button>`};
 const fRow=f=>`<div class="ed"><input aria-label="Gasto" placeholder="Gasto" value="${esc(f.n||'')}"><input aria-label="Valor" inputmode="numeric" placeholder="Valor" value="${f.v||''}"><button class="ghost" data-delf aria-label="Quitar">✕</button></div>`;
 
-function render(){R0=calc();clearTimeout(render.st);render.st=setTimeout(syncTienda,1200);
+function render(){R0=calc();$('#sinLed').hidden=!(document.documentElement.classList.contains('enapp')&&!Object.keys(S.movs).length&&!Object.keys(S.prods).length);clearTimeout(render.st);render.st=setTimeout(syncTienda,1200);
   {const V=vendidos(),st=arr('prods').filter(p=>p.f&&!V[p.id]);$('#hStk').textContent=money(st.reduce((t,p)=>t+(p.c||0),0));$('#hN').textContent=st.length+(st.length===1?' prenda':' prendas')}
   $('#hCaja').textContent=money(R0.saldo.libre||0);$('#hBru').textContent=money(R0.mes.gan+R0.mes.ali);
   for(const b of document.querySelectorAll('#nav button'))b.setAttribute('aria-current',b.dataset.v===view);
@@ -521,10 +523,12 @@ $('#main').addEventListener('click',async e=>{const t=e.target.closest('button')
 });
 /* ---------- conexión con la tienda 7eloop: lo vendido aquí sale como vendido allá ---------- */
 async function syncTienda(){
-  try{if(!window.SEVEN||mode==='db')return;const r=await SEVEN.sincronizar();
+  try{if(!window.SEVEN||mode==='db')return;const r=await SEVEN.sincronizar();if(r&&r.traidas){releer();toast('Ledger actualizada con lo que hiciste en Admin')}
     if(r&&r.cambios)toast(r.cambios===1?'Tienda actualizada: 1 prenda':'Tienda actualizada: '+r.cambios+' prendas')}catch(e){console.warn('tienda',e)}
 }
 addEventListener('focus',()=>setTimeout(syncTienda,300));
+addEventListener('seven:ver',()=>syncTienda());
+addEventListener('storage',e=>{if(e.key===LS)releer()});
 render();connect();
 }
 </script>

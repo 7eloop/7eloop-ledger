@@ -24,6 +24,8 @@ if (APP) { document.querySelector('link[rel="manifest"]').href = APP + '.webmani
 <link rel="stylesheet" href="../lib/estilo.css">
 <style>
 body{background:var(--bg);color:var(--ink)}
+html:not(.enapp) .catalogo{display:none}.enapp #ayuda{display:none}
+header.top .catalogo{background:#fff!important;color:var(--brand)!important;font-weight:600;cursor:pointer}
 .herow{background:var(--brand);color:#fff;overflow:hidden}
 .hero{padding:8px 0 26px;position:relative}
 .hero:after{content:"";position:absolute;right:-20px;bottom:-26px;width:160px;height:160px;background:url(../img/marca-agua.png) center/contain no-repeat;opacity:.12}
@@ -148,6 +150,7 @@ main.wrap{padding-top:20px}
 <header class="top"><div class="wrap">
   <img class="logo" src="../img/logo-blanco.png" alt="7eloop">
   <div class="sp"></div>
+  <button class="ayuda catalogo" id="catalogo"><svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#enviar"/></svg> Enviar catálogo</button>
   <a class="ayuda" href="#" id="ayuda">Cómo comprar</a>
 </div></header>
 <div class="herow" id="herow"><div class="wrap">
@@ -373,6 +376,8 @@ $('barraE').onclick = () => {
   if (ids.length === 1) return compartir(ruta('p=' + ids[0]), nomT(), 'Mira esta prenda en ' + nomT());
   compartir(ruta('s=' + ids.join(',')), 'Selección ' + nomT(), `Te escogí ${ids.length} prendas en ${nomT()}`);
 };
+// Solo sale dentro de la app del administrador: manda el link público de la tienda, nunca el de la app.
+$('catalogo').onclick = () => compartir(ruta(''), nomT(), `Mira el catálogo de ${nomT()}: ropa americana 100% original`);
 $('ayuda').onclick = e => { e.preventDefault(); alert('Cómo comprar en 7eloop:\n\n1. Elige tu prenda y toca "Pedir por WhatsApp".\n2. Te confirmamos disponibilidad y el valor del envío a tu ciudad.\n3. Pagas por Nequi o Llaves.\n4. Te enviamos la prenda y te pasamos la guía.\n\nSi llevas varias prendas, pagas un solo envío.'); };
 
 async function cargar() {

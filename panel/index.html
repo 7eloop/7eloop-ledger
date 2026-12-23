@@ -279,7 +279,18 @@ async function cargar() {
     const pn = new Set(b.data.filter(x => x.notas === MARCA).map(x => x.producto_id)), va = id => pn.has(id) === esPend();
     prendas = prendas.filter(x => va(x.id)); ventas = ventas.filter(x => va(x.producto_id)); if (esPend()) gastos = [];
     nPend = pn.size;
+    if (esMio()) ventas = [...ventas, ...ventasDeLedger()].sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
   }
+}
+// Lo vendido en la ledger de este equipo también sale en Ventas y Resumen (sin repetir lo registrado aquí).
+function ventasDeLedger() {
+  const d = SEVEN.leerLedger(); if (!d || !d.movs) return [];
+  const aqui = new Set(ventas.map(v => ligas[v.producto_id]).filter(Boolean));
+  return Object.values(d.movs).filter(m => m && m.t === 'venta' && !m.id.startsWith('tv') && !(m.items || []).some((i, k) => aqui.has(i.pid || `mov:${m.id}:${k}`))).map(m => {
+    const its = m.items || [], c = m.cli && d.clis ? d.clis[m.cli] : null;
+    return {id: 'L' + m.id, ledger: true, fecha: new Date(m.f).toISOString(), descripcion: its.map(i => [i.b, i.n].filter(Boolean).join(' · ')).join(' + ') || 'Venta', precio_venta: m.monto || 0,
+      costo: its.reduce((s, i) => s + (i.q || 1) * (i.c || 0), 0), envio: 0, otros_gastos: (m.extra || 0) + (m.ins ?? d.cfg?.main?.ins ?? 1000), cliente_nombre: c?.n, cliente_tel: c?.tel};
+  });
 }
 
 function pintar() {
@@ -337,9 +348,11 @@ function cardVincular() {
     <button class="btn p" id="guardarLigas" style="width:100%;margin-top:6px">Guardar vínculos</button></div>`;
 }
 async function sincronizarTienda(silencio) {
-  try { const r = await SEVEN.sincronizar(); if (r && r.cambios) { await cargar(); pintar(); aviso(`Tienda actualizada con la ledger: ${r.cambios} ${r.cambios === 1 ? 'prenda' : 'prendas'}`); } else if (!silencio && r) aviso(`Ledger y tienda al día · ${r.vinculadas} prendas conectadas`); }
+  try { const r = await SEVEN.sincronizar(); if (r && r.traidas && !r.cambios) { await cargar(); if (!dlg.open) pintar(); }
+    if (r && r.cambios) { await cargar(); pintar(); aviso(`Tienda actualizada con la ledger: ${r.cambios} ${r.cambios === 1 ? 'prenda' : 'prendas'}`); } else if (!silencio && r) aviso(`Ledger y tienda al día · ${r.vinculadas} prendas conectadas`); }
   catch (er) { console.warn(er); }
 }
+addEventListener('seven:ver', () => { if (!dlg.open && perfil) sincronizarTienda(true); });   // al volver a esta pestaña en la app
 addEventListener('storage', e => { if (e.key === 'micaja.v1') sincronizarTienda(true); });
 
 // Ventas de la ledger que aún no están en la tienda (para mostrarlas como vendidas).
@@ -388,7 +401,7 @@ function deLedger() {
     const d = JSON.parse(localStorage.getItem('micaja.v1') || 'null'); if (!d || !d.prods) return [];
     const vend = new Set(); for (const m of Object.values(d.movs || {})) if (m.t === 'venta') for (const i of m.items || []) if (i.pid) vend.add(i.pid);
     const ya = JSON.parse(localStorage.getItem(IMP) || '[]');
-    return Object.values(d.prods).filter(p => p && p.f && !vend.has(p.id) && !ya.includes(p.id));
+    return Object.values(d.prods).filter(p => p && p.f && !vend.has(p.id) && !ya.includes(p.id) && !Object.values(ligas).includes(p.id));
   } catch { return []; }
 }
 function categoriaDe(t) {
@@ -614,7 +627,7 @@ function formPrenda(p = null) {
       const {error: ec} = await db.from('costos').upsert({producto_id: id, vendedor_id: idReal(de), costo: num(f.get('costo')), ...(de === PEND ? {notas: MARCA} : esPend() ? {notas: null} : {})}); if (ec) throw ec;
       if (quitadas.length) await db.storage.from('fotos').remove(quitadas);
       dlg.close(); await cargar(); pintar();
-      aviso(de !== dueno ? 'Guardada en el inventario de ' + nomDe(de) : p ? 'Cambios guardados' : esAdmin() ? 'Publicada en la tienda' : 'Enviada a revisión');
+      aviso(de !== dueno ? 'Guardada en el inventario de ' + nomDe(de) : p ? 'Cambios guardados' : esAdmin() ? 'Publicada en la tienda' : 'Enviada a revisión'); if (!p && esMio()) sincronizarTienda(true);
     } catch (er) { b.disabled = false; b.textContent = 'Intentar de nuevo'; $('err').textContent = er.message; }
   };
 }
@@ -648,7 +661,7 @@ function formVenta(p) {
         cliente_nombre: (f.get('cn') || '').trim() || null, cliente_tel: (f.get('ct') || '').trim() || null});
       if (e1) throw e1;
       const {error: e2} = await SEVEN.sinPV(c => db.from('productos').update(c).eq('id', p.id), {publicacion: 'vendida', precio_vendido: num(f.get('precio')) || null}); if (e2) throw e2;
-      dlg.close(); await cargar(); pintar(); aviso('¡Venta registrada!');
+      dlg.close(); await cargar(); pintar(); aviso('¡Venta registrada!'); if (esMio()) sincronizarTienda(true);
     } catch (er) { $('ok').disabled = false; $('err').textContent = er.message; }
   };
 }
@@ -661,7 +674,7 @@ function vVentas() {
       <div class="nm">${esc(v.descripcion)}</div>
       <div class="small mut">${fecha(v.fecha)}${v.cliente_nombre ? ' · ' + esc(v.cliente_nombre) : ''}${v.cliente_tel ? ' · ' + esc(v.cliente_tel) : ''}</div>
       <div class="small" style="margin-top:4px">Vendida en <b>${fmt(v.precio_venta)}</b> · ganancia <b style="color:var(--green)">${fmt(gananciaV(v))}</b></div>
-      <div class="ac"><button class="btn s l" data-del="${v.id}">Borrar venta</button></div></div></div>`).join('')
+      <div class="ac">${v.ledger ? '<span class="tag">Registrada en la ledger</span>' : `<button class="btn s l" data-del="${v.id}">Borrar venta</button>`}</div></div></div>`).join('')
       || '<div class="vacio">Aún no hay ventas. Cuando vendas una prenda, toca <b>Vender</b> en Prendas.</div>'}`;
   app.onclick = e => { const b = e.target.closest('[data-del]'); if (b) borrarVenta(b.dataset.del); };
 }
@@ -671,7 +684,7 @@ async function borrarVenta(id) {
   try {
     const {error} = await db.from('ventas').delete().eq('id', v.id); if (error) throw error;
     if (v.producto_id) { const {error: e2} = await db.from('productos').update({publicacion: 'disponible'}).eq('id', v.producto_id); if (e2) throw e2; }
-    await cargar(); pintar(); aviso('Venta borrada');
+    await cargar(); pintar(); aviso('Venta borrada'); if (esMio()) sincronizarTienda(true);
   } catch (er) { falla(er); }
 }
 

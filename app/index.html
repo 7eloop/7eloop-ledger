@@ -63,7 +63,7 @@ function mostrar(v, url) {
   for (const k in marcos) marcos[k].classList.toggle('on', k === v);
   for (const b of rail.querySelectorAll('[data-v]')) b.setAttribute('aria-current', b.dataset.v === v);
   try { localStorage.setItem(LLAVE, v); } catch {}
-  if (v === 'tienda' && !url && f.dataset.lista) f.contentWindow.dispatchEvent(new Event('seven:ver'));
+  if (!url && f.dataset.lista) f.contentWindow.dispatchEvent(new Event('seven:ver'));
 }
 // Los links entre secciones cambian de pestaña en vez de abrir otra ventana.
 function preparar(f, v) {
