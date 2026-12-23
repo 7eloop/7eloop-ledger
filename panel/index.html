@@ -16,6 +16,8 @@
 <link rel="stylesheet" href="../lib/estilo.css">
 <style>
 #app{padding-top:16px;padding-bottom:24px}
+#salir[hidden]{display:none!important}
+.solo #nav,.solo #nuevaAl,.solo .pinst{display:none!important}.solo #app{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .pinst{text-align:center;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .enapp .pinst button,.enapp header.top a[href^="../tienda/"]{display:none}
 @media(min-width:800px){   /* tablet horizontal: prendas en dos columnas */
@@ -100,7 +102,10 @@ dialog::backdrop{background:#1c172680}
 const {db, CATEGORIAS, GENEROS, ESTADOS, fmt, esc, num, etiqueta, fotoUrl, prepararFoto} = SEVEN;
 const $ = id => document.getElementById(id);
 const app = $('app'), dlg = $('dlg');
-let yo = null, perfil = null, vista = 'prendas';
+// Dentro de la app de un aliado (offwear/): ?app=<su id>. Solo sus prendas y su ledger; las pestañas las pone la app.
+const SOLO = new URLSearchParams(location.search).get('app');
+if (SOLO) document.documentElement.classList.add('solo');
+let yo = null, perfil = null, vista = SOLO && /[?&]cuentas/.test(location.search) ? 'cuentas' : 'prendas';
 let prendas = [], costos = {}, ventas = [], gastos = [];
 
 function aviso(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 2400); }
@@ -123,7 +128,7 @@ async function compartirTienda(id) {
 function barraDueno() {
   const d = $('dueno'), otros = vendedores.filter(v => v.activo && v.id !== yo.id);
   if (nPend || esPend()) otros.push({id: PEND, nombre: 'Aliado sin cuenta todavía'});
-  d.hidden = !esAdmin() || !otros.length || vista === 'admin'; if (d.hidden) return;
+  d.hidden = SOLO || !esAdmin() || !otros.length || vista === 'admin'; if (d.hidden) return;
   d.innerHTML = `<div class="card dueno${esMio() ? '' : ' otro'}"><label for="selDueno">${esMio() ? 'Inventario de' : 'Estás manejando el inventario de'}</label>
     <select id="selDueno">${[{id: yo.id, nombre: perfil.nombre + ' (tú)'}, ...otros].map(v => `<option value="${v.id}"${v.id === dueno ? ' selected' : ''}>${esc(v.nombre || 'Sin nombre')}</option>`).join('')}</select>
     ${esMio() || esPend() ? '' : `<button class="btn" id="verComo">${vista === 'cuentas' ? '<svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#volver"/></svg> Volver a sus prendas' : '<svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#ojo"/></svg> Ver sus cuentas, como las ve él'}</button>`}</div>`;
@@ -200,8 +205,8 @@ function pantallaAuth(modo = 'entrar') {
   $('nav').hidden = true; $('salir').hidden = true; $('quien').textContent = '';
   const reg = modo === 'registro';
   app.innerHTML = `<div class="auth card">
-    <h1>${reg ? 'Crear cuenta de vendedor' : 'Panel de vendedores'}</h1>
-    <p class="mut small">${reg ? 'Necesitas el código de invitación que te dio 7eloop.' : 'Entra para subir y vender tus prendas.'}</p>
+    <h1>${reg ? 'Crear cuenta de vendedor' : SOLO ? 'Entra a tu tienda' : 'Panel de vendedores'}</h1>
+    <p class="mut small">${reg ? 'Necesitas el código de invitación que te dio 7eloop.' : SOLO ? 'Con tu correo y tu contraseña. Solo la primera vez.' : 'Entra para subir y vender tus prendas.'}</p>
     <form id="f">
       ${reg ? '<label>Tu nombre o el de tu tienda</label><input name="nombre" required maxlength="40">' : ''}
       <label>Correo</label><input name="email" type="email" required autocomplete="email">
@@ -210,7 +215,7 @@ function pantallaAuth(modo = 'entrar') {
       <div class="err" id="err"></div>
       <button class="btn p" style="width:100%;margin-top:16px">${reg ? 'Crear cuenta' : 'Entrar'}</button>
     </form>
-    <p class="small mut" style="margin-top:14px;text-align:center">${reg
+    <p class="small mut" style="margin-top:14px;text-align:center"${SOLO ? ' hidden' : ''}>${reg
       ? '¿Ya tienes cuenta? <a href="#" id="cambio">Entra aquí</a>'
       : '¿Te invitaron? <a href="#" id="cambio">Crea tu cuenta</a>'}</p></div>`;
   $('cambio').onclick = e => { e.preventDefault(); pantallaAuth(reg ? 'entrar' : 'registro'); };
@@ -232,7 +237,7 @@ function pantallaAuth(modo = 'entrar') {
     } catch (er) {
       const m = er.message || '';
       $('err').textContent = /invitaci|Database error saving new user/i.test(m) ? 'El código de invitación no es válido o ya se usó.'
-        : /Invalid login/i.test(m) ? 'Correo o contraseña incorrectos. Si aún no tienes cuenta, toca "Crea tu cuenta" abajo.'
+        : /Invalid login/i.test(m) ? SOLO ? 'Correo o contraseña incorrectos. Revisa mayúsculas y espacios.' : 'Correo o contraseña incorrectos. Si aún no tienes cuenta, toca "Crea tu cuenta" abajo.'
         : /already registered/i.test(m) ? 'Ese correo ya tiene cuenta. Entra con tu contraseña.' : m;
       b.disabled = false;
     }
@@ -259,6 +264,7 @@ async function arrancar() {
   $('nav').onclick = e => { const b = e.target.closest('button'); if (b) { vista = b.dataset.v; pintar(); } };
   dueno = yo.id;
   if (esAdmin()) { const {data: vs} = await db.from('perfiles').select('id,nombre,rol,activo').order('creado'); vendedores = vs || []; }
+  if (SOLO && esAdmin() && vendedores.some(v => v.id === SOLO)) dueno = SOLO;   // el admin mirando la app del aliado
   await cargar(); pintar();
   if (await migrarMapa()) { await cargar(); pintar(); }
   sincronizarTienda(true);
@@ -266,7 +272,7 @@ async function arrancar() {
 $('salir').onclick = async () => { await db.auth.signOut(); location.reload(); };
 
 async function cargar() {
-  const mine = q => esAdmin() ? q.eq('vendedor_id', idReal(dueno)) : q;
+  const mine = q => q.eq('vendedor_id', idReal(dueno));   // siempre filtrado: las prendas publicadas de otros son visibles para todos
   const [a, b, c, d] = await Promise.all([
     mine(db.from('productos').select('*')).order('creado', {ascending: false}),
     mine(db.from('costos').select('producto_id,costo,notas')),
@@ -352,6 +358,11 @@ async function sincronizarTienda(silencio) {
     if (r && r.cambios) { await cargar(); pintar(); aviso(`Tienda actualizada con la ledger: ${r.cambios} ${r.cambios === 1 ? 'prenda' : 'prendas'}`); } else if (!silencio && r) aviso(`Ledger y tienda al día · ${r.vinculadas} prendas conectadas`); }
   catch (er) { console.warn(er); }
 }
+addEventListener('seven:vista', async e => {   // la app del aliado cambia de pestaña
+  if (vista === e.detail && !perfil) return;
+  vista = e.detail; if (!perfil?.activo || !dueno) return; if (dlg.open) dlg.close();
+  pintar(); try { await cargar(); if (!dlg.open) pintar(); } catch (er) { falla(er); }
+});
 addEventListener('seven:ver', () => { if (!dlg.open && perfil) sincronizarTienda(true); });   // al volver a esta pestaña en la app
 addEventListener('storage', e => { if (e.key === 'micaja.v1') sincronizarTienda(true); });
 
@@ -475,7 +486,7 @@ function vPrendas() {
     ${stock.map(p => itemPrenda(p)).join('') || `<div class="vacio">${esMio() ? 'Todavía no tienes prendas' : 'Todavía no hay prendas de este aliado'}. Toca <b>${!esAdmin() ? '+ Subir prenda' : esMio() ? '+ Subir prenda de mi stock' : '+ Subir prenda de aliado'}</b>.</div>`}
     ${rech.length ? `<h2 style="margin-top:20px">Rechazadas</h2><p class="small mut" style="margin-bottom:10px">Revisa las fotos o los datos y vuelve a subirlas.</p>${rech.map(p => itemPrenda(p)).join('')}` : ''}
     ${vend.length ? `<h2 style="margin-top:20px">Vendidas</h2>${vend.slice(0, 30).map(p => itemPrenda(p)).join('')}` : ''}`;
-  $('nueva').onclick = async () => { if (esAdmin() && !esMio()) await cambiarDueno(yo.id); formPrenda(); };
+  $('nueva').onclick = async () => { if (esAdmin() && !esMio() && !SOLO) await cambiarDueno(yo.id); formPrenda(); };
   if ($('nuevaAl')) $('nuevaAl').onclick = elegirAliado;
   if ($('crearCta')) $('crearCta').onclick = formAliado;
   if ($('miTienda')) $('miTienda').onclick = () => compartirTienda(dueno);
@@ -694,7 +705,7 @@ function vCuentas() {
   const stock = prendas.filter(p => !['vendida', 'rechazada'].includes(p.publicacion));
   const fila = (a, b, c, cl) => `<div class="cta"><div><span>Te costó</span><b>${a}</b></div><div><span>${cl ? 'La vendiste en' : 'Precio'}</span><b>${b}</b></div><div><span>${cl ? 'Ganaste' : 'Ganarías'}</span><b class="${cl || 'mut'}">${c}</b></div></div>`;
   const signo = n => n < 0 ? 'neg' : 'pos';
-  app.innerHTML = `<h2>Mis cuentas</h2>
+  app.innerHTML = `<h2>${SOLO ? 'Mi ledger' : 'Mis cuentas'}</h2>
     <div class="card gt"><span class="small">Has ganado</span><div class="v">${fmt(tot.g)}</div>
       <div class="small">Te costaron ${fmt(tot.c)} · Vendiste ${fmt(tot.p)}</div></div>
     <h2 style="margin-top:20px">Vendidas <span class="tag">${ventas.length}</span></h2>

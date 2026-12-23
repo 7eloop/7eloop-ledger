@@ -24,7 +24,7 @@ if (APP) { document.querySelector('link[rel="manifest"]').href = APP + '.webmani
 <link rel="stylesheet" href="../lib/estilo.css">
 <style>
 body{background:var(--bg);color:var(--ink)}
-html:not(.enapp) .catalogo{display:none}.enapp #ayuda{display:none}
+html:not(.enapp) .catalogo{display:none}.enapp #ayuda{display:none}.enapp .solonav{display:none}
 header.top .catalogo{background:#fff!important;color:var(--brand)!important;font-weight:600;cursor:pointer}
 .herow{background:var(--brand);color:#fff;overflow:hidden}
 .hero{padding:8px 0 26px;position:relative}
@@ -279,7 +279,7 @@ function pintar() {
     $('herow').style.display = 'none';
     $('selban').innerHTML = `<section class="selban"><h2>${vendedores[DE] ? 'Tienda de ' + esc(vendedores[DE]) : 'Esta tienda no está disponible'}</h2>
       <span>Ropa americana 100% original · Envíos a todo Colombia</span>
-      ${soyDueno ? '<div class="acc"><a class="btn l" href="../panel/?cuentas"><svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#cartera"/></svg> Mis cuentas (solo lo ves tú)</a></div>' : ''}
+      ${soyDueno ? '<div class="acc solonav"><a class="btn l" href="../panel/?cuentas"><svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#cartera"/></svg> Mis cuentas (solo lo ves tú)</a></div>' : ''}
       ${T ? '' : `<div class="acc"><a class="btn l" href="${BASE}">Ver toda la tienda 7eloop</a></div>`}</section>`;
   }
   cat = $('cat').value; gen = $('gen').value;
