@@ -63,6 +63,9 @@ dialog::backdrop{background:#1c172680}
 .lk{border:0;background:none;padding:0;font:inherit;color:var(--brand);font-weight:600;cursor:pointer}
 .subir{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.subir .btn{white-space:normal;min-width:0;padding:14px 8px;line-height:1.25}.subir .al{background:#fff;border:2px solid var(--brand);color:var(--brand)}
 .alis{display:grid;gap:8px}.alis .btn{width:100%}
+.gt{background:var(--brand);border-color:var(--brand);color:#fff}.gt .v{font-size:32px;font-weight:700;margin:2px 0 4px}
+.cu{margin-bottom:10px}.cu .nm{font-weight:600;margin-bottom:10px}.cta{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.cta span{display:block;font-size:12px;color:var(--mut)}.cta b{font-size:15px}.cta .pos{color:var(--green)}.cta .neg{color:var(--red)}
+.pie{display:flex;justify-content:space-between;margin-top:10px}
 </style>
 </head>
 <body>
@@ -232,7 +235,9 @@ async function arrancar() {
   $('quien').textContent = perfil.nombre + (esAdmin() ? ' · admin' : '');
   $('salir').hidden = false;
   if (!esAdmin()) document.querySelector('a[href^="../tienda/"]').href = '../tienda/?v=' + yo.id;
-  const tabs = [['prendas', '👕', 'Prendas'], ['ventas', '💸', 'Ventas'], ['gastos', '🧾', 'Gastos'], ['resumen', '📊', 'Resumen']];
+  // El aliado ve algo muy básico: sus prendas y sus cuentas. El admin ve todo.
+  const tabs = esAdmin() ? [['prendas', '👕', 'Prendas'], ['ventas', '💸', 'Ventas'], ['gastos', '🧾', 'Gastos'], ['resumen', '📊', 'Resumen']] : [['prendas', '👕', 'Mis prendas'], ['cuentas', '💰', 'Mis cuentas']];
+  if (!esAdmin() && /[?&]cuentas/.test(location.search)) vista = 'cuentas';
   if (esAdmin()) tabs.push(['admin', '⚙️', 'Admin']);
   $('nav').innerHTML = tabs.map(([k, i, t]) => `<button data-v="${k}"><b>${i}</b>${t}</button>`).join('');
   $('nav').hidden = false;
@@ -267,7 +272,7 @@ function pintar() {
   if (typeof barraEnv === 'function') setTimeout(barraEnv);
   barraDueno();
   [...$('nav').children].forEach(b => b.classList.toggle('on', b.dataset.v === vista));
-  ({prendas: vPrendas, ventas: vVentas, gastos: vGastos, resumen: vResumen, admin: vAdmin})[vista]();
+  ({prendas: vPrendas, ventas: vVentas, gastos: vGastos, resumen: vResumen, cuentas: vCuentas, admin: vAdmin})[vista]();
   scrollTo(0, 0);
 }
 
@@ -605,12 +610,12 @@ function formVenta(p) {
     <p class="mut small">${esc(p.marca)} · ${esc(p.nombre)} · talla ${esc(p.talla)}</p>
     <form id="fv">
       <label>Precio final (lo que te pagaron por la prenda)</label><input name="precio" inputmode="numeric" required value="${p.precio}">
-      <div class="row"><div><label>Te costó</label><input name="costo" inputmode="numeric" value="${c}"></div>
+      ${esAdmin() ? `<div class="row"><div><label>Te costó</label><input name="costo" inputmode="numeric" value="${c}"></div>
         <div><label>Envío que pagaste tú</label><input name="envio" inputmode="numeric" value="0"></div></div>
       <p class="small mut" style="margin-top:6px">Si el cliente pagó el envío, deja el envío en 0.</p>
       <label>Otros gastos de esta venta (bolsa, copias…)</label><input name="otros" inputmode="numeric" value="0">
       <div class="row"><div><label>Cliente (opcional)</label><input name="cn" maxlength="60"></div>
-        <div><label>Celular (opcional)</label><input name="ct" inputmode="tel" maxlength="20"></div></div>
+        <div><label>Celular (opcional)</label><input name="ct" inputmode="tel" maxlength="20"></div></div>` : `<label>Te costó</label><input name="costo" inputmode="numeric" value="${c}">`}
       <div class="card" style="margin-top:14px" id="gan"></div>
       <div class="err" id="err"></div>
       <button class="btn p" style="width:100%;margin-top:16px" id="ok">Marcar como vendida</button>
@@ -625,7 +630,7 @@ function formVenta(p) {
     try {
       const {error: e1} = await db.from('ventas').insert({producto_id: p.id, vendedor_id: p.vendedor_id, descripcion: `${p.marca} · ${p.nombre} · ${p.talla}`,
         precio_venta: num(f.get('precio')), costo: num(f.get('costo')), envio: num(f.get('envio')), otros_gastos: num(f.get('otros')),
-        cliente_nombre: f.get('cn').trim() || null, cliente_tel: f.get('ct').trim() || null});
+        cliente_nombre: (f.get('cn') || '').trim() || null, cliente_tel: (f.get('ct') || '').trim() || null});
       if (e1) throw e1;
       const {error: e2} = await SEVEN.sinPV(c => db.from('productos').update(c).eq('id', p.id), {publicacion: 'vendida', precio_vendido: num(f.get('precio')) || null}); if (e2) throw e2;
       dlg.close(); await cargar(); pintar(); aviso('¡Venta registrada! 🎉');
@@ -643,15 +648,35 @@ function vVentas() {
       <div class="small" style="margin-top:4px">Vendida en <b>${fmt(v.precio_venta)}</b> · ganancia <b style="color:var(--green)">${fmt(gananciaV(v))}</b></div>
       <div class="ac"><button class="btn s l" data-del="${v.id}">Borrar venta</button></div></div></div>`).join('')
       || '<div class="vacio">Aún no hay ventas. Cuando vendas una prenda, toca <b>Vender</b> en Prendas.</div>'}`;
+  app.onclick = e => { const b = e.target.closest('[data-del]'); if (b) borrarVenta(b.dataset.del); };
+}
+async function borrarVenta(id) {
+  const v = ventas.find(x => x.id === id);
+  if (!v || !confirm('¿Borrar esta venta? La prenda vuelve a quedar disponible en la tienda.')) return;
+  try {
+    const {error} = await db.from('ventas').delete().eq('id', v.id); if (error) throw error;
+    if (v.producto_id) { const {error: e2} = await db.from('productos').update({publicacion: 'disponible'}).eq('id', v.producto_id); if (e2) throw e2; }
+    await cargar(); pintar(); aviso('Venta borrada');
+  } catch (er) { falla(er); }
+}
+
+// ───────── Mis cuentas (aliado): cuánto costó, en cuánto se vendió y cuánto ganó ─────────
+function vCuentas() {
+  const tot = ventas.reduce((t, v) => ({c: t.c + v.costo + v.envio + v.otros_gastos, p: t.p + v.precio_venta, g: t.g + gananciaV(v)}), {c: 0, p: 0, g: 0});
+  const stock = prendas.filter(p => !['vendida', 'rechazada'].includes(p.publicacion));
+  const fila = (a, b, c, cl) => `<div class="cta"><div><span>Te costó</span><b>${a}</b></div><div><span>${cl ? 'La vendiste en' : 'Precio'}</span><b>${b}</b></div><div><span>${cl ? 'Ganaste' : 'Ganarías'}</span><b class="${cl || 'mut'}">${c}</b></div></div>`;
+  const signo = n => n < 0 ? 'neg' : 'pos';
+  app.innerHTML = `<h2>Mis cuentas</h2>
+    <div class="card gt"><span class="small">Has ganado</span><div class="v">${fmt(tot.g)}</div>
+      <div class="small">Te costaron ${fmt(tot.c)} · Vendiste ${fmt(tot.p)}</div></div>
+    <h2 style="margin-top:20px">Vendidas <span class="tag">${ventas.length}</span></h2>
+    ${ventas.map(v => `<div class="card cu"><div class="nm">${esc(v.descripcion)}</div>${fila(fmt(v.costo + v.envio + v.otros_gastos), fmt(v.precio_venta), fmt(gananciaV(v)), signo(gananciaV(v)))}
+      <div class="small mut pie">${fecha(v.fecha)} <button class="lk" data-del="${v.id}">Borrar venta</button></div></div>`).join('') || '<div class="card mut small">Cuando vendas una prenda, tócale <b>Vender</b> en Mis prendas y aquí sale tu ganancia.</div>'}
+    ${stock.length ? `<h2 style="margin-top:20px">Por vender <span class="tag">${stock.length}</span></h2>${stock.map(p => `<div class="card cu"><div class="nm">${esc(p.marca)} · ${esc(p.nombre)}</div>${costos[p.id] ? fila(fmt(costos[p.id]), fmt(p.precio), fmt(p.precio - costos[p.id])) : fila('—', fmt(p.precio), '—') + `<div class="small mut pie">Falta lo que te costó <button class="lk" data-costo="${p.id}">Ponerlo</button></div>`}</div>`).join('')}` : ''}
+    <p class="small mut" style="margin-top:14px">Los clientes no pueden ver esto.</p>`;
   app.onclick = async e => {
-    const b = e.target.closest('[data-del]'); if (!b) return;
-    const v = ventas.find(x => x.id === b.dataset.del);
-    if (!confirm('¿Borrar esta venta? La prenda vuelve a quedar disponible en la tienda.')) return;
-    try {
-      const {error} = await db.from('ventas').delete().eq('id', v.id); if (error) throw error;
-      if (v.producto_id) await db.from('productos').update({publicacion: 'disponible'}).eq('id', v.producto_id);
-      await cargar(); pintar(); aviso('Venta borrada');
-    } catch (er) { falla(er); }
+    const c = e.target.closest('[data-costo]'); if (c) return formPrenda(prendas.find(p => p.id === c.dataset.costo));
+    const b = e.target.closest('[data-del]'); if (b) borrarVenta(b.dataset.del);
   };
 }
 

@@ -197,6 +197,7 @@ const TIENDAS = {
   '1a400b71-f8da-4025-b2ba-1cb001c5a491': {wa: '573133546483', con: [PRINCIPAL]} // offwear
 };
 const T = TIENDAS[DE];
+let soyDueno = false;   // el vendedor con sesión abierta en este celular, viendo su propia tienda
 const enTienda = p => !DE || p.vendedor_id === DE || !!T?.con?.includes(p.vendedor_id);
 const nomT = () => (DE && vendedores[DE]) || '7eloop';
 const pedir = texto => T?.wa ? `https://wa.me/${T.wa}?text=${encodeURIComponent(texto)}` : wa(texto);
@@ -264,6 +265,7 @@ function pintar() {
     $('herow').style.display = 'none';
     $('selban').innerHTML = `<section class="selban"><h2>${vendedores[DE] ? 'Tienda de ' + esc(vendedores[DE]) : 'Esta tienda no está disponible'}</h2>
       <span>Ropa americana 100% original · Envíos a todo Colombia</span>
+      ${soyDueno ? '<div class="acc"><a class="btn l" href="../panel/?cuentas">💰 Mis cuentas (solo lo ves tú)</a></div>' : ''}
       ${T ? '' : `<div class="acc"><a class="btn l" href="${BASE}">Ver toda la tienda 7eloop</a></div>`}</section>`;
   }
   cat = $('cat').value; gen = $('gen').value;
@@ -376,6 +378,7 @@ async function cargar() {
   const id = new URLSearchParams(location.search).get('p'); if (id) abrir(id, false);
 }
 cargar();
+if (DE) db.auth.getSession().then(({data}) => { if (data.session?.user?.id === DE) { soyDueno = true; pintar(); } }).catch(() => {});
 </script>
 </body>
 </html>
