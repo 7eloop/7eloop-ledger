@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>7eloop</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#7039C8">
@@ -16,8 +16,9 @@
 <link rel="stylesheet" href="../lib/estilo.css">
 <style>
 html,body{height:100%;overflow:hidden}
-body{display:flex;background:var(--brand);height:100dvh;padding-top:env(safe-area-inset-top)}
-.rail{flex:none;width:96px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px calc(14px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));background:var(--brand);border-right:1px solid #ffffff2e;box-sizing:content-box;width:80px}
+/* la app termina encima de la barra de íconos de la tablet, nunca por debajo */
+body{display:flex;background:var(--brand);position:fixed;inset:0;height:auto;box-sizing:border-box;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.rail{flex:none;width:96px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px 14px calc(8px + env(safe-area-inset-left));background:var(--brand);border-right:1px solid #ffffff2e;box-sizing:content-box;width:80px}
 .rail img{width:44px;height:44px;margin-bottom:10px}
 .rail button{width:100%;border:0;border-radius:16px;background:transparent;color:#fff;font:600 12.5px/1.3 Poppins,system-ui,sans-serif;padding:10px 4px;cursor:pointer}
 .rail button b{display:block;font-size:22px;line-height:1.3;font-weight:400}

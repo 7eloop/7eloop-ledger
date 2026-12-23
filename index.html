@@ -76,9 +76,9 @@ h2{font-size:20px;margin:28px 0 10px}
 .seg{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
 .seg button{background:var(--card)}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .empty{background:var(--card);border-radius:14px;padding:24px;text-align:center;color:var(--mut)}
-dialog{border:0;border-radius:18px;padding:0;width:min(520px,94vw);max-height:92vh;background:var(--bg);color:var(--ink)}
+dialog{border:0;border-radius:18px;padding:0;width:min(520px,94vw);max-height:92vh;max-height:calc(100dvh - 24px);overscroll-behavior:contain;background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:#0008}
-dialog form{padding:20px}
+dialog form{padding:20px}.enapp dialog form{padding-bottom:56px}
 dialog h3{margin:0 0 4px;font-size:22px}
 .calc{background:var(--card);border-radius:12px;padding:12px 14px;margin-top:14px;font-size:15px}
 .calc div{display:flex;justify-content:space-between;gap:10px}
