@@ -446,7 +446,9 @@ function openMov(id){const m=S.movs[id];if(!m)return;movId=id;const ed=$('#mvEd'
     if(it.length===1){$('#mvOk').style.display='';
       ed.innerHTML+=`<label for="eN">¿Qué vendiste?</label><input id="eN" value="${esc(it[0].n)}">
       <div class="row"><div><label for="eC">Costó</label><input id="eC" inputmode="numeric" value="${it[0].c||0}"></div><div><label for="eP">Vendido en</label><input id="eP" inputmode="numeric" value="${it[0].p}"></div><div><label for="eX">Extra</label><input id="eX" inputmode="numeric" value="${m.extra||0}"></div></div>
-      <label for="eCl">Cliente</label><select id="eCl"><option value="">Ninguno</option>${arr('clis').map(x=>`<option value="${esc(x.id)}" ${x.id===m.cli?'selected':''}>${esc(x.n)}</option>`).join('')}</select>`}}
+      <label for="eCl">Cliente</label><select id="eCl">${cliOpts(m.cli)}</select>
+      <div class="row" id="eNew" style="display:none;margin-top:6px"><div><input id="eClN" aria-label="Nombre del cliente" placeholder="Nombre"></div><div><input id="eClT" aria-label="Celular del cliente" inputmode="tel" placeholder="Celular"></div></div>`;
+      $('#eCl').onchange=()=>{const n=$('#eCl').value==='__new';$('#eNew').style.display=n?'':'none';$('#eClN').required=n;if(n)$('#eClN').focus()}}}
   else if(m.t==='aliado'){const g=ganA(m),a=R0.alloc[id]||{sob:{},libre:0,reinv:0},sb={};for(const k in a.sob)if(k!=='libre')sb[k]=a.sob[k];$('#mvCalc').innerHTML=flujoA(m.monto,m.dueno||0,g,sb,a.libre,a.reinv)}
   else{$('#mvCalc').innerHTML=`<div class="t"><span>Valor</span><span>${money(m.monto)}</span></div>`;
     if(m.t==='gasto'){$('#mvOk').style.display='';ed.innerHTML+=`<label for="eM">Valor</label><input id="eM" inputmode="numeric" value="${m.monto}">`}}
@@ -454,7 +456,7 @@ function openMov(id){const m=S.movs[id];if(!m)return;movId=id;const ed=$('#mvEd'
 $('#dMov').onclose=async()=>{const r=$('#dMov').returnValue,m=S.movs[movId];if(!m)return;
   if(r==='del')return confirmar((m.items||[]).some(i=>i.pid)?'Se borra la venta y el producto vuelve al inventario.':'Se borra este movimiento.',()=>del('movs',m.id));
   if(r!=='ok')return;
-  if(m.t==='venta'&&$('#eN')){const p=num($('#eP').value);if(p<=0)return toast('Falta el precio');const cl=$('#eCl').value||null;if(m.metodo==='Fiado'&&!cl)return toast('Fiado necesita cliente');
+  if(m.t==='venta'&&$('#eN')){const p=num($('#eP').value);if(p<=0)return toast('Falta el precio');let cl=$('#eCl').value||null;if(cl==='__new'){const n=$('#eClN').value.trim();if(!n)return toast('Falta el nombre del cliente');cl=uid();await put('clis',{id:cl,n,tel:$('#eClT').value.trim()})}if(m.metodo==='Fiado'&&!cl)return toast('Fiado necesita cliente');
     const x=num($('#eX').value);await put('movs',{...m,monto:p,extra:x,extraCat:x?(m.extraCat||'Fotocopias'):null,cli:cl,items:[{...m.items[0],n:$('#eN').value.trim()||'Venta',q:1,p,c:num($('#eC').value)}]});toast('Guardado')}
   if(m.t==='gasto'&&$('#eM')){const v=num($('#eM').value);if(v>0){await put('movs',{...m,monto:v});toast('Guardado')}}};
 
@@ -464,7 +466,7 @@ function fotoPicker(btn,file,img,rm,set){$(btn).onclick=()=>$(file).click();if(r
   $(file).onchange=async()=>{const f=$(file).files[0];$(file).value='';if(!f)return;try{const d=await achicar(f);set(d);$(img).src=d;$(img).hidden=false;if(rm)$(rm).hidden=false}catch(e){toast('No se pudo leer la foto')}}}
 function listas(){const B=new Set(),D=new Set();arr('prods').forEach(p=>p.b&&B.add(p.b));arr('movs').forEach(m=>{if(m.b)B.add(m.b);(m.items||[]).forEach(i=>i.b&&B.add(i.b));if(m.de)D.add(m.de)});
   $('#dlB').innerHTML=[...B].sort().map(b=>`<option value="${esc(b)}">`).join('');$('#dlD').innerHTML=[...D].sort().map(b=>`<option value="${esc(b)}">`).join('')}
-const cliOpts=sel=>`<option value="">Ninguno</option>`+arr('clis').sort((a,b)=>a.n.localeCompare(b.n)).map(c=>`<option value="${esc(c.id)}" ${c.id===sel?'selected':''}>${esc(c.n)}</option>`).join('')+'<option value="__new">+ Nuevo</option>';
+const cliOpts=sel=>`<option value="">Ninguno</option><option value="__new">+ Cliente nuevo</option>`+arr('clis').sort((a,b)=>a.n.localeCompare(b.n)).map(c=>`<option value="${esc(c.id)}" ${c.id===sel?'selected':''}>${esc(c.n)}</option>`).join('');
 
 /* ---------- inventario ---------- */
 let prodId=null;
