@@ -16,8 +16,9 @@
 <link rel="stylesheet" href="../lib/estilo.css">
 <style>
 html,body{height:100%;overflow:hidden}
-/* Las tablets Android ponen su barra de íconos (48 puntos) encima de la página y no lo avisan: se deja ese espacio. iPad no. */
-@supports not (-webkit-touch-callout:none){@media (any-pointer:coarse) and (min-device-width:600px) and (min-device-height:600px){:root{--barra:48px}}}
+/* Las tablets Android ponen su barra de íconos encima de la página y no lo avisan. En Chrome la página además se pasa otros 48 puntos hacia abajo:
+   medido en una tablet Samsung, son 96. Instalada, 48 (lib/app.js sube el valor si la página se pasa). iPad no. */
+@supports not (-webkit-touch-callout:none){@media (any-pointer:coarse) and (min-device-width:600px) and (min-device-height:600px){:root{--barra:96px}}@media (any-pointer:coarse) and (min-device-width:600px) and (min-device-height:600px) and (display-mode:standalone){:root{--barra:48px}}}
 /* la app termina encima de la barra de íconos de la tablet, nunca por debajo */
 body{display:flex;background:var(--brand);position:fixed;inset:0;height:auto;box-sizing:border-box;padding:env(safe-area-inset-top) 0 max(env(safe-area-inset-bottom),var(--barra,0px))}
 .rail{flex:none;width:96px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px 14px calc(8px + env(safe-area-inset-left));background:var(--brand);border-right:1px solid #ffffff2e;box-sizing:content-box;width:80px}
