@@ -64,6 +64,7 @@ h2{font-size:20px;margin:28px 0 10px}
 .chip{font-size:12px;padding:2px 8px;border-radius:99px;font-weight:600;white-space:nowrap;margin-left:6px}
 .chip.ok{background:var(--green);color:#fff}.chip.no{border:1px solid var(--line);color:var(--mut)}
 .list{list-style:none;margin:0;padding:0}
+.tel{display:block;font-size:15px;font-weight:500;margin-top:2px}.wa{flex:none;background:var(--soft,#f4f5fa);color:#7039C8;font-weight:600;font-size:14px;text-decoration:none;border-radius:12px;padding:11px 14px}
 .list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
 .list small{display:block;color:var(--mut);font-size:13px}
 .amt{font-weight:700;white-space:nowrap;flex:none}
@@ -333,8 +334,8 @@ V.ventas=R=>{const ms=arr('movs').filter(m=>['venta','gasto','abono','aliado'].i
   ${ms.length?`<ul class="list">${ms.map(m=>{const al=m.t==='aliado',v=m.t==='venta'||al,g=al?ganA(m):v?ganV(m):0,ph=v?fotoMov(m):'';return `<li data-mov="${esc(m.id)}" tabindex="0" role="button">${ph?`<img class="th" src="${esc(ph)}" alt="">`:''}<div>${v&&marcaMov(m)?`<span class="brand">${esc(marcaMov(m))}</span>`:''}<b>${esc(label(m))}</b><small>${fmtDate(m.f)}${m.cli&&v?' · '+esc(S.clis[m.cli]?.n||''):''}${v?' · gana '+money(g):''}</small></div><span class="amt ${m.t==='gasto'?'out':m.metodo==='Fiado'?'':'in'}">${m.t==='gasto'?'−':'+'}${money(m.monto)}</span></li>`}).join('')}</ul>`:'<div class="empty">Sin movimientos</div>'}`};
 V.clientes=R=>{const st={};arr('movs').filter(m=>(m.t==='venta'||m.t==='aliado')&&m.cli).forEach(m=>{const x=st[m.cli]=st[m.cli]||{tot:0,k:0};x.tot+=m.monto;x.k++});
   const cs=arr('clis').map(c=>({...c,d:deuda(c.id),...(st[c.id]||{tot:0,k:0})})).sort((a,b)=>b.tot-a.tot);
-  return `<button class="b" id="addCli">+ Cliente</button>
-  ${cs.length?`<ul class="list" style="margin-top:8px">${cs.map(c=>`<li data-cli="${esc(c.id)}" tabindex="0" role="button"><div><b>${esc(c.n)}</b><small>${c.k} ${c.k===1?'compra':'compras'} · ${money(c.tot)}${c.tel?' · '+esc(c.tel):''}</small></div>${c.d>0?`<button class="g" data-abono="${esc(c.id)}">Debe ${money(c.d)}</button>`:''}</li>`).join('')}</ul>`:'<div class="empty" style="margin-top:10px">Sin clientes</div>'}`};
+  return `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="b" id="addCli">+ Cliente</button>${cs.some(c=>telWa(c.tel))?`<button class="ghost" id="copTel">Copiar números (${new Set(cs.map(c=>telWa(c.tel)).filter(Boolean)).size})</button>`:''}</div>
+  ${cs.length?`<ul class="list" style="margin-top:8px">${cs.map(c=>`<li data-cli="${esc(c.id)}" tabindex="0" role="button"><div><b>${esc(c.n)}</b><small>${c.k} ${c.k===1?'compra':'compras'} · ${money(c.tot)}</small><span class="tel">${c.tel?esc(c.tel):'Sin número'}</span></div>${waCli(c.tel)?`<a class="wa" href="${waCli(c.tel)}" target="_blank" rel="noopener">WhatsApp</a>`:''}${c.d>0?`<button class="g" data-abono="${esc(c.id)}">Debe ${money(c.d)}</button>`:''}</li>`).join('')}</ul>`:'<div class="empty" style="margin-top:10px">Sin clientes</div>'}`};
 V.calculadora=()=>`<div class="row"><div><label for="qC">Costó</label><input id="qC" inputmode="numeric" placeholder="38000"></div><div><label for="qP">Vendido en</label><input id="qP" inputmode="numeric" placeholder="80000"></div></div>
   <label for="qX">Costo extra</label><input id="qX" inputmode="numeric" placeholder="0">
   <div class="calc" id="qOut"><span class="mut">Escribe los valores</span></div>`;
@@ -447,8 +448,10 @@ function openMov(id){const m=S.movs[id];if(!m)return;movId=id;const ed=$('#mvEd'
       ed.innerHTML+=`<label for="eN">¿Qué vendiste?</label><input id="eN" value="${esc(it[0].n)}">
       <div class="row"><div><label for="eC">Costó</label><input id="eC" inputmode="numeric" value="${it[0].c||0}"></div><div><label for="eP">Vendido en</label><input id="eP" inputmode="numeric" value="${it[0].p}"></div><div><label for="eX">Extra</label><input id="eX" inputmode="numeric" value="${m.extra||0}"></div></div>
       <label for="eCl">Cliente</label><select id="eCl">${cliOpts(m.cli)}</select>
-      <div class="row" id="eNew" style="display:none;margin-top:6px"><div><input id="eClN" aria-label="Nombre del cliente" placeholder="Nombre"></div><div><input id="eClT" aria-label="Celular del cliente" inputmode="tel" placeholder="Celular"></div></div>`;
-      $('#eCl').onchange=()=>{const n=$('#eCl').value==='__new';$('#eNew').style.display=n?'':'none';$('#eClN').required=n;if(n)$('#eClN').focus()}}}
+      <div class="row" id="eNew" style="display:none;margin-top:6px"><div><input id="eClN" aria-label="Nombre del cliente" placeholder="Nombre"></div><div><input id="eClT" aria-label="Celular del cliente" inputmode="tel" placeholder="Celular"></div></div>
+      <div id="eTelR"><label for="eTel">Celular del cliente</label><div style="display:flex;gap:8px;align-items:center"><input id="eTel" inputmode="tel" placeholder="Agrega el número" style="flex:1;min-width:0"><a class="wa" id="eWa" target="_blank" rel="noopener">WhatsApp</a></div></div>`;
+      $('#eCl').onchange=()=>{const n=$('#eCl').value==='__new';$('#eNew').style.display=n?'':'none';$('#eClN').required=n;if(n)$('#eClN').focus();verTel()};
+      const verTel=()=>{const x=S.clis[$('#eCl').value];$('#eTelR').style.display=x?'':'none';$('#eTel').value=x?.tel||'';waE()},waE=()=>{const w=waCli($('#eTel').value);$('#eWa').style.display=w?'':'none';if(w)$('#eWa').href=w};$('#eTel').oninput=waE;verTel()}}
   else if(m.t==='aliado'){const g=ganA(m),a=R0.alloc[id]||{sob:{},libre:0,reinv:0},sb={};for(const k in a.sob)if(k!=='libre')sb[k]=a.sob[k];$('#mvCalc').innerHTML=flujoA(m.monto,m.dueno||0,g,sb,a.libre,a.reinv)}
   else{$('#mvCalc').innerHTML=`<div class="t"><span>Valor</span><span>${money(m.monto)}</span></div>`;
     if(m.t==='gasto'){$('#mvOk').style.display='';ed.innerHTML+=`<label for="eM">Valor</label><input id="eM" inputmode="numeric" value="${m.monto}">`}}
@@ -456,7 +459,7 @@ function openMov(id){const m=S.movs[id];if(!m)return;movId=id;const ed=$('#mvEd'
 $('#dMov').onclose=async()=>{const r=$('#dMov').returnValue,m=S.movs[movId];if(!m)return;
   if(r==='del')return confirmar((m.items||[]).some(i=>i.pid)?'Se borra la venta y el producto vuelve al inventario.':'Se borra este movimiento.',()=>del('movs',m.id));
   if(r!=='ok')return;
-  if(m.t==='venta'&&$('#eN')){const p=num($('#eP').value);if(p<=0)return toast('Falta el precio');let cl=$('#eCl').value||null;if(cl==='__new'){const n=$('#eClN').value.trim();if(!n)return toast('Falta el nombre del cliente');cl=uid();await put('clis',{id:cl,n,tel:$('#eClT').value.trim()})}if(m.metodo==='Fiado'&&!cl)return toast('Fiado necesita cliente');
+  if(m.t==='venta'&&$('#eN')){const p=num($('#eP').value);if(p<=0)return toast('Falta el precio');let cl=$('#eCl').value||null;if(cl==='__new'){const n=$('#eClN').value.trim();if(!n)return toast('Falta el nombre del cliente');cl=uid();await put('clis',{id:cl,n,tel:$('#eClT').value.trim()})}else if(cl&&S.clis[cl]&&$('#eTel').value.trim()!==(S.clis[cl].tel||''))await put('clis',{...S.clis[cl],tel:$('#eTel').value.trim()});if(m.metodo==='Fiado'&&!cl)return toast('Fiado necesita cliente');
     const x=num($('#eX').value);await put('movs',{...m,monto:p,extra:x,extraCat:x?(m.extraCat||'Fotocopias'):null,cli:cl,items:[{...m.items[0],n:$('#eN').value.trim()||'Venta',q:1,p,c:num($('#eC').value)}]});toast('Guardado')}
   if(m.t==='gasto'&&$('#eM')){const v=num($('#eM').value);if(v>0){await put('movs',{...m,monto:v});toast('Guardado')}}};
 
@@ -466,6 +469,8 @@ function fotoPicker(btn,file,img,rm,set){$(btn).onclick=()=>$(file).click();if(r
   $(file).onchange=async()=>{const f=$(file).files[0];$(file).value='';if(!f)return;try{const d=await achicar(f);set(d);$(img).src=d;$(img).hidden=false;if(rm)$(rm).hidden=false}catch(e){toast('No se pudo leer la foto')}}}
 function listas(){const B=new Set(),D=new Set();arr('prods').forEach(p=>p.b&&B.add(p.b));arr('movs').forEach(m=>{if(m.b)B.add(m.b);(m.items||[]).forEach(i=>i.b&&B.add(i.b));if(m.de)D.add(m.de)});
   $('#dlB').innerHTML=[...B].sort().map(b=>`<option value="${esc(b)}">`).join('');$('#dlD').innerHTML=[...D].sort().map(b=>`<option value="${esc(b)}">`).join('')}
+// Celular colombiano de 10 dígitos: se le pone el 57 para que abra en WhatsApp.
+const telWa=t=>{const d=String(t||'').replace(/\D/g,'').replace(/^00/,'');return d.length===10?'57'+d:d.length>10?d:''},waCli=t=>telWa(t)?'https://wa.me/'+telWa(t):'';
 const cliOpts=sel=>`<option value="">Ninguno</option><option value="__new">+ Cliente nuevo</option>`+arr('clis').sort((a,b)=>a.n.localeCompare(b.n)).map(c=>`<option value="${esc(c.id)}" ${c.id===sel?'selected':''}>${esc(c.n)}</option>`).join('');
 
 /* ---------- inventario ---------- */
@@ -505,6 +510,7 @@ $('#main').addEventListener('input',e=>{if(e.target.id==='iQ'){iq=e.target.value
 const open=el=>{if(el.dataset.mov)openMov(el.dataset.mov);else if(el.dataset.cli)openCli(el.dataset.cli);else if(el.dataset.sell)openVenta(el.dataset.sell)};
 $('#main').addEventListener('keydown',e=>{const r=e.target.closest('[data-mov],[data-cli],[data-sell]');if(r&&r===e.target&&(e.key==='Enter'||e.key===' ')){e.preventDefault();open(r)}});
 $('#main').addEventListener('click',async e=>{const t=e.target.closest('button');
+  if(e.target.closest('a.wa'))return;
   if(!t){const r=e.target.closest('[data-mov],[data-cli],[data-sell]');if(r)open(r);return}
   const d=t.dataset;
   if(d.mf){mf=d.mf;render()}
@@ -514,6 +520,7 @@ $('#main').addEventListener('click',async e=>{const t=e.target.closest('button')
   if(t.id==='addA')openAli();
   if(d.abono){e.stopPropagation();abCli=d.abono;$('#aT').textContent='Abono · '+(S.clis[abCli]?.n||'');$('#aD').textContent='Debe '+money(deuda(abCli));$('#aM').value='';$('#dAbono').showModal()}
   if(t.id==='addCli')openCli(null);
+  if(t.id==='copTel'){const ns=[...new Set(arr('clis').map(c=>telWa(c.tel)).filter(Boolean))].map(n=>'+'+n);try{await navigator.clipboard.writeText(ns.join('\n'));toast(ns.length+(ns.length===1?' número copiado':' números copiados'))}catch(err){prompt('Copia los números:',ns.join(', '))}}
   if(t.id==='addF'){const w=document.createElement('div');w.innerHTML=fRow({n:'',v:0});$('#fij').append(w.firstElementChild)}
   if('delf' in d)t.parentElement.remove();
   if(t.id==='save'){const fijos=[...document.querySelectorAll('#fij .ed')].map(r=>{const i=r.querySelectorAll('input');return{n:i[0].value.trim(),v:num(i[1].value)}}).filter(f=>f.n);
