@@ -81,6 +81,13 @@ dialog::backdrop{background:#1c172680}
 .gt{background:var(--brand);border-color:var(--brand);color:#fff}.gt .v{font-size:32px;font-weight:700;margin:2px 0 4px}
 .cu{margin-bottom:10px}.cu .nm{font-weight:600;margin-bottom:10px}.cta{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.cta span{display:block;font-size:12px;color:var(--mut)}.cta b{font-size:15px}.cta .pos{color:var(--green)}.cta .neg{color:var(--red)}
 .pie{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px}
+.gt2{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px}.gt2 .v{font-size:22px;font-weight:700;white-space:nowrap}
+.cal .cab{display:flex;align-items:center;justify-content:space-between;gap:8px}.cal .cab b{display:inline-block}.cal .cab b::first-letter{text-transform:uppercase}.cal .cab .btn{min-width:44px;min-height:44px;padding:0;font-size:20px}.cal .cab .btn:disabled{opacity:.3}
+.dias{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:10px}.dias i{font-style:normal;text-align:center;font-size:12px;color:var(--mut)}
+.dia{min-height:50px;border:1px solid transparent;border-radius:10px;background:#fff;color:var(--ink);padding:5px 1px;font-size:14px;line-height:1.3;cursor:pointer;display:flex;flex-direction:column;align-items:center}
+.dia small{font-size:11px;font-weight:700;color:var(--green);white-space:nowrap}.dia small.neg,.dtot .neg{color:var(--brand)}.dia.con{background:#e8f5ee}.dia.hoy{border-color:var(--brand)}.dia:disabled{opacity:.4;cursor:default}
+.dia[aria-pressed=true]{background:var(--brand);color:#fff}.dia[aria-pressed=true] small{color:#fff}.dia:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.dtot{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.dtot .t{font-weight:600}.dtot .t::first-letter{text-transform:uppercase}.dtot .g{font-size:24px;font-weight:700;color:var(--green)}.dtot .ln{display:flex;justify-content:space-between;gap:10px;margin-top:8px;font-size:14px}.dtot .ln b{white-space:nowrap}
 #verComo{width:100%;margin-top:10px;background:#fff;color:var(--brand);border-color:#fff}
 </style>
 </head>
@@ -669,6 +676,7 @@ function formVenta(p, v = null, corrige = !!v) {
       <label>Otros gastos de esta venta (bolsa, copias…)</label><input name="otros" inputmode="numeric" value="${v?.otros_gastos || 0}">
       <div class="row"><div><label>Cliente (opcional)</label><input name="cn" maxlength="60" value="${esc(v?.cliente_nombre || '')}"></div>
         <div><label>Celular (opcional)</label><input name="ct" inputmode="tel" maxlength="20" value="${esc(v?.cliente_tel || '')}"></div></div>` : `<label>Te costó</label><input name="costo" inputmode="numeric" value="${c}">`}
+      <label>Día de la venta</label><input name="fecha" type="date" required max="${diaCO(Date.now())}" value="${diaCO(v ? v.fecha : p?.publicacion === 'vendida' && p.vendido_en || Date.now())}">
       <div class="card" style="margin-top:14px" id="gan"></div>
       <div class="err" id="err"></div>
       <button class="btn p" style="width:100%;margin-top:16px" id="ok">${corrige ? 'Guardar cambios' : 'Marcar como vendida'}</button>
@@ -682,7 +690,8 @@ function formVenta(p, v = null, corrige = !!v) {
     e.preventDefault(); const f = new FormData(fv); $('ok').disabled = true;
     try {
       const precio = num(f.get('precio')), costo = num(f.get('costo'));
-      const datos = {precio_venta: precio, costo};
+      const datos = {precio_venta: precio, costo}, dia = f.get('fecha');
+      if (dia && dia !== diaCO(v ? v.fecha : Date.now())) datos.fecha = dia + 'T12:00:00-05:00';
       if (extra) Object.assign(datos, {envio: num(f.get('envio')), otros_gastos: num(f.get('otros')), cliente_nombre: (f.get('cn') || '').trim() || null, cliente_tel: (f.get('ct') || '').trim() || null});
       if (v) { const {data, error} = await db.from('ventas').update(datos).eq('id', v.id).select('id'); if (error) throw error; if (!data?.length) throw new Error('No se pudo guardar el cambio. Cierra sesión, entra otra vez e inténtalo.'); }
       else { const {error} = await db.from('ventas').insert({producto_id: p.id, vendedor_id: p.vendedor_id, descripcion: `${p.marca} · ${p.nombre} · ${p.talla}`, envio: 0, otros_gastos: 0, ...datos}); if (error) throw error; }
@@ -718,21 +727,51 @@ async function borrarVenta(id) {
   } catch (er) { falla(er); }
 }
 
+// ───────── Calendario de ganancias (días en hora de Colombia) ─────────
+const diaCO = f => new Date(new Date(f).getTime() - 5 * 36e5).toISOString().slice(0, 10);
+const corto = n => { const a = Math.abs(n), t = a >= 1e6 ? (a / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : a >= 1000 ? (a / 1000).toFixed(a < 1e5 ? 1 : 0).replace(/\.0$/, '') + 'k' : String(a); return (n < 0 ? '-' : '') + t.replace('.', ','); };
+let calMes = null, calDia = null;
+function calendario() {
+  const hoy = diaCO(Date.now()); calDia = calDia || hoy; calMes = calMes || calDia.slice(0, 7);
+  const por = {}; ventas.forEach(v => (por[diaCO(v.fecha)] ||= []).push(v));
+  const suma = l => (l || []).reduce((t, v) => t + gananciaV(v), 0);
+  const [a, m] = calMes.split('-').map(Number), n = new Date(Date.UTC(a, m, 0)).getUTCDate(), hueco = (new Date(Date.UTC(a, m - 1, 1)).getUTCDay() + 6) % 7;
+  const txt = (d, o) => new Date(d + 'T12:00:00Z').toLocaleDateString('es-CO', {...o, timeZone: 'UTC'});
+  const delMes = ventas.filter(v => diaCO(v.fecha).startsWith(calMes)), l = por[calDia] || [], g = suma(l);
+  return `<h2 style="margin-top:20px">Ganancias por día</h2><div class="card cal">
+    <div class="cab"><button class="btn s" data-mes="-1" aria-label="Mes anterior">‹</button><b>${txt(calMes + '-01', {month: 'long', year: 'numeric'})}</b><button class="btn s" data-mes="1" aria-label="Mes siguiente"${calMes >= hoy.slice(0, 7) ? ' disabled' : ''}>›</button></div>
+    <div class="small mut" style="text-align:center">Ganancia del mes: <b>${fmt(suma(delMes))}</b></div>
+    <div class="dias">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(d => `<i>${d}</i>`).join('')}${'<span></span>'.repeat(hueco)}${Array.from({length: n}, (_, i) => {
+      const d = `${calMes}-${String(i + 1).padStart(2, '0')}`, x = por[d], t = suma(x);
+      return `<button class="dia${x ? ' con' : ''}${d === hoy ? ' hoy' : ''}" data-dia="${d}" aria-pressed="${d === calDia}" aria-label="${txt(d, {day: 'numeric', month: 'long'})}${x ? ', ganancia ' + fmt(t) : ''}"${d > hoy ? ' disabled' : ''}>${i + 1}${x ? `<small class="${t < 0 ? 'neg' : ''}">${corto(t)}</small>` : ''}</button>`; }).join('')}</div>
+    <div class="dtot"><div class="t">${txt(calDia, {weekday: 'long', day: 'numeric', month: 'long'})}</div>
+      ${l.length ? `<div class="g ${g < 0 ? 'neg' : ''}">${fmt(g)}</div>${l.map(v => `<div class="ln"><span>${esc(v.descripcion)}</span><b>${fmt(gananciaV(v))}</b></div>`).join('')}` : '<div class="small mut">Ese día no hubo ventas.</div>'}</div></div>`;
+}
+
 // ───────── Mis cuentas (aliado): cuánto costó, en cuánto se vendió y cuánto ganó ─────────
 function vCuentas() {
   const tot = ventas.reduce((t, v) => ({c: t.c + v.costo + v.envio + v.otros_gastos, p: t.p + v.precio_venta, g: t.g + gananciaV(v)}), {c: 0, p: 0, g: 0});
   const stock = prendas.filter(p => !['vendida', 'rechazada'].includes(p.publicacion));
+  const inv = stock.reduce((t, p) => t + (costos[p.id] || 0), 0), sinC = stock.filter(p => !costos[p.id]).length;
   const fila = (a, b, c, cl) => `<div class="cta"><div><span>Te costó</span><b>${a}</b></div><div><span>${cl ? 'La vendiste en' : 'Precio'}</span><b>${b}</b></div><div><span>${cl ? 'Ganaste' : 'Ganarías'}</span><b class="${cl || 'mut'}">${c}</b></div></div>`;
   const signo = n => n < 0 ? 'neg' : 'pos';
   app.innerHTML = `<h2>${SOLO ? 'Mi ledger' : 'Mis cuentas'}</h2>
     <div class="card gt"><span class="small">Has ganado</span><div class="v">${fmt(tot.g)}</div>
       <div class="small">Te costaron ${fmt(tot.c)} · Vendiste ${fmt(tot.p)}</div></div>
+    <div class="card gt2"><div><b>${esMio() ? 'Tienes invertido' : 'Tiene invertido'}</b><div class="small mut">En ${stock.length} ${stock.length === 1 ? 'prenda' : 'prendas'} por vender${sinC ? `. ${sinC === 1 ? 'A 1 le falta' : `A ${sinC} les falta`} el costo` : ''}</div></div><div class="v">${fmt(inv)}</div></div>
+    ${calendario()}
     <h2 style="margin-top:20px">Vendidas <span class="tag">${ventas.length}</span></h2>
     ${ventas.map(v => `<div class="card cu"><div class="nm">${esc(v.descripcion)}</div>${fila(fmt(v.costo + v.envio + v.otros_gastos), fmt(v.precio_venta), fmt(gananciaV(v)), signo(gananciaV(v)))}
       <div class="small mut pie">${fecha(v.fecha)} <span><button class="btn s p" data-corr="${v.id}">Editar</button> <button class="lk" data-del="${v.id}">Borrar venta</button></span></div></div>`).join('') || '<div class="card mut small">Cuando vendas una prenda, tócale <b>Vender</b> en Mis prendas y aquí sale tu ganancia.</div>'}
     ${stock.length ? `<h2 style="margin-top:20px">Por vender <span class="tag">${stock.length}</span></h2>${stock.map(p => `<div class="card cu"><div class="nm">${esc(p.marca)} · ${esc(p.nombre)}</div>${costos[p.id] ? fila(fmt(costos[p.id]), fmt(p.precio), fmt(p.precio - costos[p.id])) : fila('—', fmt(p.precio), '—') + `<div class="small mut pie">Falta lo que te costó <button class="lk" data-costo="${p.id}">Ponerlo</button></div>`}</div>`).join('')}` : ''}
     <p class="small mut" style="margin-top:14px">Los clientes no pueden ver esto.</p>`;
   app.onclick = async e => {
+    const q = e.target.closest('[data-dia],[data-mes]');
+    if (q) {
+      if (q.dataset.dia) calDia = q.dataset.dia;
+      else { const [a, m] = calMes.split('-').map(Number); calMes = new Date(Date.UTC(a, m - 1 + +q.dataset.mes, 1)).toISOString().slice(0, 7); }
+      const y = scrollY; vCuentas(); scrollTo(0, y); return;
+    }
     const c = e.target.closest('[data-costo]'); if (c) return formPrenda(prendas.find(p => p.id === c.dataset.costo));
     const k = e.target.closest('[data-corr]'); if (k) return corregirVenta(k.dataset.corr);
     const b = e.target.closest('[data-del]'); if (b) borrarVenta(b.dataset.del);
