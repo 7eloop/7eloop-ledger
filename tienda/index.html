@@ -95,6 +95,9 @@ header.top .catalogo{background:#fff!important;color:var(--brand)!important;font
 .dinfo .precio{font-size:26px;font-weight:700;margin:8px 0 4px;color:var(--brand)}
 .datos{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:14px 0;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
 .datos dt{color:var(--mut)}
+.desde{display:flex;align-items:center;gap:6px;margin-top:7px;font-size:12px;line-height:1.25;color:var(--mut)}
+.desde .ic{color:var(--brand)}
+.dinfo .desde{font-size:14px;margin:4px 0 8px}
 .nota{font-size:13px;color:var(--mut);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:12px}
 .nota b{color:var(--ink)!important}
 .envlink{width:100%;margin-top:4px;background:#fff;border:1px solid var(--brand);color:var(--brand)}
@@ -211,6 +214,13 @@ const TIENDAS = {
   '1a400b71-f8da-4025-b2ba-1cb001c5a491': {wa: '573133546483', con: [PRINCIPAL]} // el socio: vende como 7eloop, con su WhatsApp
 };
 const T = TIENDAS[DE];
+// Ciudad desde donde sale cada prenda, según de quién es. Un vendedor sin ciudad aquí no muestra nada.
+const CIUDAD = {
+  [PRINCIPAL]: 'Medellín',
+  '1a400b71-f8da-4025-b2ba-1cb001c5a491': 'Pereira'
+};
+const envioDesde = p => CIUDAD[p.vendedor_id] && p.publicacion !== 'vendida'
+  ? `<div class="desde"><svg class="ic" aria-hidden="true"><use href="../img/iconos.svg#camion"/></svg><span>Envío desde ${CIUDAD[p.vendedor_id]}</span></div>` : '';
 let soyDueno = false;   // el vendedor con sesión abierta en este celular, viendo su propia tienda
 const enTienda = p => !DE || p.vendedor_id === DE || !!T?.con?.includes(p.vendedor_id);
 const nomT = () => (DE && vendedores[DE]) || '7eloop';
@@ -243,7 +253,7 @@ function tarjeta(p) {
       ${v || !modoSel ? '' : `<button class="sel${sel.has(p.id) ? ' on' : ''}" data-sel="${p.id}" aria-label="Seleccionar para enviar">${sel.has(p.id) ? '✓' : '+'}</button>`}</div>
     <div class="tx">${tagsDe(p) ? `<div class="tags">${tagsDe(p)}</div>` : ''}<div class="mc">${esc(p.marca)}</div><div class="nm">${esc(p.nombre)}</div>
       ${v && p.precio_vendido ? `<div class="pv">Publicado en ${fmt(p.precio)}</div>` : ''}
-      <div class="pr"><b>${v && p.precio_vendido ? 'Vendido en ' + fmt(p.precio_vendido) : fmt(p.precio)}</b><span>Talla ${esc(p.talla || '—')}</span></div></div>
+      <div class="pr"><b>${v && p.precio_vendido ? 'Vendido en ' + fmt(p.precio_vendido) : fmt(p.precio)}</b><span>Talla ${esc(p.talla || '—')}</span></div>${envioDesde(p)}</div>
   </article>`;
 }
 
@@ -318,6 +328,7 @@ function abrir(id, push = true) {
       <div class="mc" style="color:var(--acc);font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-top:10px">${esc(p.marca)}</div>
       <h2>${esc(p.nombre)}</h2>
       ${vendida && p.precio_vendido ? `<div class="precio">Vendido en ${fmt(p.precio_vendido)}</div><div class="pvd">Publicado en ${fmt(p.precio)}</div>` : `<div class="precio">${fmt(p.precio)}</div>`}
+      ${envioDesde(p)}
       <dl class="datos">
         <dt>Talla</dt><dd>${esc(p.talla || '—')}</dd>
         <dt>Estado</dt><dd>${esc(p.estado)}</dd>
@@ -330,7 +341,7 @@ function abrir(id, push = true) {
       <div class="nota">${p.envio_incluido
         ? '<b style="color:var(--ink)">Envío incluido</b> a todo Colombia.' + (p.negociable ? ' Si negocias el precio, el envío se paga aparte.' : '')
         : '<b style="color:var(--ink)">Envío a todo Colombia:</b> lo pagas tú, con su valor real según tu ciudad. Te lo confirmamos por WhatsApp.'}
-        Si llevas varias prendas, pagas un solo envío.<br><br>
+        Si llevas varias prendas que salen de la misma ciudad, pagas un solo envío.<br><br>
         Pagos con Nequi y Llaves. Solo vendemos ropa original.</div>`}
     </div>
     ${vendida ? '' : `<div class="acciones">
@@ -380,7 +391,7 @@ $('barraE').onclick = () => {
 };
 // Solo sale dentro de la app del administrador: manda el link público de la tienda, nunca el de la app.
 $('catalogo').onclick = () => compartir(ruta(''), nomT(), `Mira el catálogo de ${nomT()}: ropa americana 100% original`);
-$('ayuda').onclick = e => { e.preventDefault(); alert('Cómo comprar en 7eloop:\n\n1. Elige tu prenda y toca "Pedir por WhatsApp".\n2. Te confirmamos disponibilidad y el valor del envío a tu ciudad.\n3. Pagas por Nequi o Llaves.\n4. Te enviamos la prenda y te pasamos la guía.\n\nSi llevas varias prendas, pagas un solo envío.'); };
+$('ayuda').onclick = e => { e.preventDefault(); alert('Cómo comprar en 7eloop:\n\n1. Elige tu prenda y toca "Pedir por WhatsApp".\n2. Te confirmamos disponibilidad y el valor del envío a tu ciudad.\n3. Pagas por Nequi o Llaves.\n4. Te enviamos la prenda y te pasamos la guía.\n\nSi llevas varias prendas que salen de la misma ciudad, pagas un solo envío.'); };
 
 async function cargar() {
   const [{data: ps, error}, {data: vs}] = await Promise.all([
