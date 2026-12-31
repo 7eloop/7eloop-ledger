@@ -600,9 +600,9 @@ function formPrenda(p = null) {
         <div><label>Para</label><select name="genero">${opt(GENEROS, p?.genero || 'unisex')}</select></div></div>
       <label>Estado</label><select name="estado">${opt(ESTADOS.map(x => [x, x]), p?.estado || 'Buen estado')}</select>
       <label>Medidas (opcional)</label><input name="medidas" maxlength="80" placeholder="Ej: largo 70 cm · pecho 56 cm" value="${esc(p?.medidas)}">
-      <div class="row"><div><label>Precio de venta</label><input name="precio" inputmode="numeric" required placeholder="120000" value="${p ? p.precio : ''}"></div>
+      <div class="row"><div><label>Precio en la tienda</label><input name="precio" inputmode="numeric" required placeholder="Ej: 120000" value="${p ? p.precio : ''}"></div>
         <div><label>Te costó (privado)</label><input name="costo" inputmode="numeric" placeholder="38000" value="${p && costos[p.id] != null ? costos[p.id] : ''}"></div></div>
-      <p class="small mut" style="margin-top:6px">El costo solo lo ves tú: sirve para calcular tu ganancia.</p>
+      <p class="small mut" style="margin-top:6px"><b>Precio en la tienda</b> es lo que vas a pedir por la prenda. No la marca como vendida. El costo solo lo ves tú.</p>
       <label class="chk"><input type="checkbox" name="negociable"${p?.negociable ? ' checked' : ''}> Precio negociable (sale el botón "Hacer una oferta")</label>
       <label class="chk"><input type="checkbox" name="envio_incluido"${p?.envio_incluido ? ' checked' : ''}> Envío incluido (tú pagas el envío)</label>
       <div class="err" id="err"></div>
@@ -632,7 +632,7 @@ function formPrenda(p = null) {
   $('fp').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target), b = $('guardar');
     if (!items.length) { $('err').textContent = 'Sube al menos una foto.'; return; }
-    const precio = num(f.get('precio')); if (!precio) { $('err').textContent = 'Pon el precio de venta.'; return; }
+    const precio = num(f.get('precio')); if (!precio) { $('err').textContent = 'Pon el precio que vas a pedir por la prenda.'; return; }
     b.disabled = true; b.textContent = 'Guardando…';
     try {
       const final = [];
