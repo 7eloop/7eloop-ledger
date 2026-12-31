@@ -186,7 +186,8 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const num=v=>{const n=parseFloat(String(v??'').replace(/[^\d,-]/g,'').replace(',','.'));return isFinite(n)?n:0};
-const DEF_F=[{n:'Alimentación',v:240000},{n:'Claude',v:80000},{n:'Gym',v:90000},{n:'Plan celular',v:28000},{n:'Netflix',v:19000}];
+const DEF_F=[{n:'Alimentación',v:200000},{n:'Claude',v:80000},{n:'Gym',v:90000},{n:'Plan celular',v:28000}];
+const CERO=Date.UTC(2026,11,31,1,45);/* arranque de cero: lo anterior queda guardado pero no suma */
 const DEF_V=['Fotocopias','Jabón','Bolsas','Envío','Otro'];
 const OLDF={alim:'Alimentación',claude:'Claude',gym:'Gym',plan:'Plan celular'};
 const S={movs:{},prods:{},clis:{},cfg:{}};
@@ -201,6 +202,8 @@ const cfg=()=>{const c={name:'7eloop Ledger',corte:12,inicio:'2026-12-12',pct:25
   if(!c.v13)c.fijos=c.fijos.map(f=>/gym|gimnasio/i.test(f.n||'')&&Number(f.v)!==149900?{...f,v:149900}:f);/* gym: 149.900 */
   if(!c.v14)c.fijos=c.fijos.map(f=>/aliment|comida|mercado/i.test(f.n||'')&&Number(f.v)===200000?{...f,v:240000}:f);/* comida: 240.000 */
   if(!c.v15){c.fijos=c.fijos.map(f=>/gym|gimnasio/i.test(f.n||'')?{...f,v:90000}:f);if(!c.fijos.some(f=>/netflix/i.test(f.n||'')))c.fijos=[...c.fijos,{n:'Netflix',v:19000}]}/* gym: 90.000 y Netflix: 19.000 */
+  if(!c.v16)c.fijos=c.fijos.map(f=>/aliment|comida|mercado/i.test(f.n||'')?{...f,v:200000}:f).filter(f=>!/netflix/i.test(f.n||''));/* comida: 200.000 y sin Netflix */
+  c.cero=Math.max(Number(c.cero)||0,CERO);
   if(!c.v8){c.pctL=12}
   c.sobres=[{id:'fijos',n:'Gastos fijos',meta:c.fijos.reduce((t,f)=>t+(f.v||0),0),tipo:'fijo'},{id:'colchon',n:'Colchón',meta:c.colchon||0,tipo:'ahorro'},{id:'libre',n:'Para ti',meta:0,tipo:'libre'}];
   return c};
@@ -256,8 +259,10 @@ const fotoMov=m=>m.img||(m.items||[]).map(i=>i.pid&&S.prods[i.pid]?.img).find(Bo
 const fotosMov=m=>{const a=[];if(m.img)a.push(m.img);(m.items||[]).forEach(i=>{if(i.pid)fotosP(S.prods[i.pid]).forEach(f=>a.includes(f)||a.push(f))});return a};
 const galeria=fs=>fs.map(f=>`<img src="${esc(f)}" alt="">`).join('');
 const marcaMov=m=>m.b||(m.items||[]).map(i=>i.b||(i.pid&&S.prods[i.pid]?.b)).find(Boolean)||'';
-function calc(){
-  const c=cfg(),sob=c.sobres,ini=inicioTs(),ms=arr('movs').sort((a,b)=>a.f-b.f),act=pKey(Date.now());
+function calc(){const R=calcDe(false);R.alloc={...calcDe(true).alloc,...R.alloc};return R}
+/* antes=true: solo el reparto de lo anterior al arranque, para poder ver esas ventas */
+function calcDe(antes){
+  const c=cfg(),sob=c.sobres,ini=inicioTs(),ms=arr('movs').filter(m=>(m.f<c.cero)===antes).sort((a,b)=>a.f-b.f),act=pKey(Date.now());
   const R={alloc:{},sobAll:{},gastSob:{},fill:{},mes:{ventas:0,n:0,gan:0,gastos:0,ali:0,nA:0,costo:0,rein:0,fij:0,ti:0,ins:0},fijoG:{},cats:{},ef:0};
   sob.forEach(x=>{R.sobAll[x.id]=0;R.gastSob[x.id]=0});
   for(const m of ms){const k=pKey(m.f),cur=k===act;
@@ -326,12 +331,12 @@ V.inventario=R=>{const V=vendidos(),all=arr('prods').filter(p=>p.f),disp=all.fil
   <div class="row" style="margin:14px 0 10px"><button class="b" id="addP">+ Producto</button><div><input id="iQ" aria-label="Buscar" placeholder="Buscar" value="${esc(iq)}"></div></div>
   <div class="seg" role="group" aria-label="Filtro">${[['disp','Disponibles ('+disp.length+')'],['vend','Vendidos ('+nv+')']].map(([k,v])=>`<button data-im="${k}" aria-pressed="${k===im}">${v}</button>`).join('')}</div>
   <div id="iL">${invList()}</div><p class="mut">Toca un producto para venderlo.</p>`};
-V.aliados=R=>{const ms=arr('movs').filter(m=>m.t==='aliado').sort((a,b)=>b.f-a.f),M=R.mes;
+V.aliados=R=>{const cero=cfg().cero,ms=arr('movs').filter(m=>m.t==='aliado'&&m.f>=cero).sort((a,b)=>b.f-a.f),M=R.mes;
   return `<div class="kpis"><div class="kpi"><span>Ganancia aliados del mes</span><b class="in">${money(M.ali)}</b></div><div class="kpi"><span>Ventas del mes</span><b>${M.nA}</b></div></div>
   <button class="g" id="addA" style="width:100%;margin:14px 0 6px">+ Nueva venta aliada</button>
   ${ms.length?`<ul class="list">${ms.map(m=>`<li data-mov="${esc(m.id)}" tabindex="0" role="button"><div><b>${esc(m.n||'Venta aliada')}</b><small>${fmtDate(m.f)} · vendido en ${money(m.monto)}</small></div><span class="amt in">+${money(ganA(m))}</span></li>`).join('')}</ul>`:'<p class="mut">Aún no hay ventas aliadas. Toca el botón para registrar una.</p>'}`};
-V.ventas=R=>{const ms=arr('movs').filter(m=>['venta','gasto','abono','aliado'].includes(m.t)&&(mf==='todo'||m.t===mf)).sort((a,b)=>b.f-a.f);
-  return `<div class="seg" role="group" aria-label="Filtro">${[['todo','Todo'],['venta','Ventas'],['aliado','Aliados'],['gasto','Gastos']].map(([k,v])=>`<button data-mf="${k}" aria-pressed="${k===mf}">${v}</button>`).join('')}</div>
+V.ventas=R=>{const cero=cfg().cero,ms=arr('movs').filter(m=>['venta','gasto','abono','aliado'].includes(m.t)&&(mf==='antes'?m.f<cero:m.f>=cero&&(mf==='todo'||m.t===mf))).sort((a,b)=>b.f-a.f);
+  return `<div class="seg" role="group" aria-label="Filtro">${[['todo','Todo'],['venta','Ventas'],['aliado','Aliados'],['gasto','Gastos'],['antes','Anteriores']].map(([k,v])=>`<button data-mf="${k}" aria-pressed="${k===mf}">${v}</button>`).join('')}</div>
   ${ms.length?`<ul class="list">${ms.map(m=>{const al=m.t==='aliado',v=m.t==='venta'||al,g=al?ganA(m):v?ganV(m):0,ph=v?fotoMov(m):'';return `<li data-mov="${esc(m.id)}" tabindex="0" role="button">${ph?`<img class="th" src="${esc(ph)}" alt="">`:''}<div>${v&&marcaMov(m)?`<span class="brand">${esc(marcaMov(m))}</span>`:''}<b>${esc(label(m))}</b><small>${fmtDate(m.f)}${m.cli&&v?' · '+esc(S.clis[m.cli]?.n||''):''}${v?' · gana '+money(g):''}</small></div><span class="amt ${m.t==='gasto'?'out':m.metodo==='Fiado'?'':'in'}">${m.t==='gasto'?'−':'+'}${money(m.monto)}</span></li>`}).join('')}</ul>`:'<div class="empty">Sin movimientos</div>'}`};
 V.clientes=R=>{const st={};arr('movs').filter(m=>(m.t==='venta'||m.t==='aliado')&&m.cli).forEach(m=>{const x=st[m.cli]=st[m.cli]||{tot:0,k:0};x.tot+=m.monto;x.k++});
   const cs=arr('clis').map(c=>({...c,d:deuda(c.id),...(st[c.id]||{tot:0,k:0})})).sort((a,b)=>b.tot-a.tot);
@@ -355,6 +360,7 @@ V.ajustes=()=>{const c=cfg();return `<h2 style="margin-top:0">Reparto de la gana
   <div class="row" style="margin-top:14px"><button class="b" id="save">Guardar</button></div>
   <h2>Copia de seguridad</h2><p class="mut" style="margin:0 0 8px">Guarda el archivo en Drive o WhatsApp.</p>
   <div class="row"><button class="b" id="bak">Descargar copia</button><button class="ghost" id="resBtn">Cargar copia</button><input type="file" id="res" accept=".json,application/json" hidden></div>
+  <h2>Empezar de cero</h2><p class="mut" style="margin:0 0 8px">Contando desde el ${fmtDate(c.cero)}. Las ventas de antes quedan en Ventas, en Anteriores, y siguen vendidas en la tienda.</p><button class="ghost" id="cero">Empezar de cero desde ahora</button>
   <h2>Datos</h2><button class="ghost out" id="wipe">Borrar todos los movimientos</button>`};
 const fRow=f=>`<div class="ed"><input aria-label="Gasto" placeholder="Gasto" value="${esc(f.n||'')}"><input aria-label="Valor" inputmode="numeric" placeholder="Valor" value="${f.v||''}"><button class="ghost" data-delf aria-label="Quitar">✕</button></div>`;
 
@@ -527,9 +533,10 @@ $('#main').addEventListener('click',async e=>{const t=e.target.closest('button')
   if(t.id==='save'){const fijos=[...document.querySelectorAll('#fij .ed')].map(r=>{const i=r.querySelectorAll('input');return{n:i[0].value.trim(),v:num(i[1].value)}}).filter(f=>f.n);
     const pc=Math.min(90,Math.max(0,Math.round(num($('#sP').value)))),pl=Math.min(100-pc,Math.max(0,Math.round(num($('#sL').value))));
     const pa=Math.min(100,Math.max(0,Math.round(num($('#sA').value))));
-    t.blur();await put('cfg',{...(S.cfg.main||{}),id:'main',fijos,pct:pc,pctL:pl,pctA:pa,pctAR:0,ins:Math.max(0,Math.round(num($('#sI').value))),colchon:num($('#sC').value),v5:true,v6:true,v7:true,v8:true,v10:true,v11:true,v12:true,v13:true,v14:true,v15:true});toast('Guardado')}
+    t.blur();await put('cfg',{...(S.cfg.main||{}),id:'main',fijos,pct:pc,pctL:pl,pctA:pa,pctAR:0,ins:Math.max(0,Math.round(num($('#sI').value))),colchon:num($('#sC').value),v5:true,v6:true,v7:true,v8:true,v10:true,v11:true,v12:true,v13:true,v14:true,v15:true,v16:true});toast('Guardado')}
   if(t.id==='bak'){const blob=new Blob([JSON.stringify({app:'7eloop-ledger',v:1,fecha:new Date().toISOString(),datos:S})],{type:'application/json'});const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download='7eloop-copia-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('Copia descargada')}
   if(t.id==='resBtn')$('#res').click();
+  if(t.id==='cero')confirmar('Ventas, ganancias y gastos arrancan en $0 desde este momento. Lo anterior queda guardado en Anteriores.',async()=>{await put('cfg',{...(S.cfg.main||{}),id:'main',cero:Date.now()});view='inicio';history.replaceState(null,'','#inicio');render();toast('Listo: empiezas de cero')});
   if(t.id==='wipe')confirmar('Se borran todos los movimientos.',async()=>{for(const id of Object.keys(S.movs))await del('movs',id)});
 });
 /* ---------- conexión con la tienda 7eloop: lo vendido aquí sale como vendido allá ---------- */
